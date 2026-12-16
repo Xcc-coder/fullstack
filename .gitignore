@@ -1,0 +1,10 @@
+# 编译产物。mvn package 会生成 target/，不要当成源码。
+target/
+
+# IDEA 本地配置。每人机器不同，不放进项目共享文件。
+.idea/
+*.iml
+
+# 操作系统杂项
+.DS_Store
+Thumbs.db

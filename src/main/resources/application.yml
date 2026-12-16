@@ -1,0 +1,73 @@
+# =============================================================================
+# 简易商城后端的 Spring Boot 配置文件。
+# 语法是 YAML：用缩进表示层级，冒号后面是值。缩进必须用空格，不要用 Tab。
+#
+# 为什么现在这样写：
+# 1. 端口先定为 8080，和课程一致。本机如果 8080 被占用，改这里的数字即可。
+# 2. MySQL、Redis 的连接信息先写上，方便下一步打开；当前启动类已经排除了
+#    数据源和 Redis 的自动配置，所以即使本机 MySQL / Redis 没开、账号密码
+#    还是占位，应用也能先启动，并访问 GET /health。
+# 3. 下面的用户名、密码是本地占位。请改成你自己机器上的值，不要把真实密码
+#    提交到公开仓库。
+# =============================================================================
+
+# server：嵌入式 Tomcat 的配置。
+server:
+  # HTTP 监听端口。浏览器或 Postman 访问 http://localhost:8080/health
+  port: 8080
+
+# spring：框架本身的配置都放在这一层下面。
+spring:
+  # application.name 会出现在日志里，用来识别当前应用叫什么。
+  application:
+    name: mini-shop
+
+  # ---------------------------------------------------------------------------
+  # 数据源（MySQL）。配置已经写好，但现在还不会真正连库。
+  # 原因：启动类 MiniShopApplication 排除了 DataSource 相关自动配置。
+  # 这样写是为了：本机 MySQL 没开、或密码还没改对时，骨架仍然能启动。
+  # 下一步连库时：
+  #   1. 先在 Navicat 确认库 mini_shop 已建好（可用项目内 sql/schema.sql 对照）；
+  #   2. 把下面的 username / password 改成自己的；
+  #   3. 删掉启动类上的 exclude，重新启动。
+  # ---------------------------------------------------------------------------
+  datasource:
+    # MySQL 驱动类名。Spring Boot 3 用 com.mysql.cj.jdbc.Driver，不要再用旧的 com.mysql.jdbc.Driver。
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # JDBC 地址：本机 3306，库名 mini_shop。
+    # characterEncoding=UTF-8 是 JDBC 能识别的字符集写法；库本身的字符集是 utf8mb4，
+    # 排序规则在库上是 utf8mb4_0900_ai_ci，建库语句见 sql/schema.sql。
+    # connectionCollation 告诉 MySQL 连接使用的排序规则，和建库时保持一致。
+    # serverTimezone=Asia/Shanghai 避免 MySQL 把时间当成 GMT，导致 created_at 对不上本地时间。
+    url: jdbc:mysql://127.0.0.1:3306/mini_shop?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_0900_ai_ci&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    # 用户名占位。常见本机安装是 root；如果你建了别的账号，改成你自己的。
+    username: root
+    # 密码占位。请改成你本机 MySQL 的真实密码。这里不是生产密码。
+    password: your_mysql_password
+
+  # ---------------------------------------------------------------------------
+  # Redis。先写 host / port，密码允许为空，注明后面再用。
+  # 当前启动类排除了 Redis 自动配置，所以本机 Redis 没开也不会导致启动失败。
+  # 下一步用 Redis 做缓存或登录态时，再打开自动配置，并按你的 Redis 实际情况改密码。
+  # ---------------------------------------------------------------------------
+  data:
+    redis:
+      # Redis 地址。本机默认就是 127.0.0.1。
+      host: 127.0.0.1
+      # Redis 端口。未改默认配置时是 6379。
+      port: 6379
+      # 密码可空。课程基础环境里 Docker Redis 用过密码，下一步若你的 Redis 开了密码，在这里填。
+      # 现在留空：表示「先占个位置，后面再用」，不是已经连上了。
+      password:
+
+# MyBatis Plus 的预留配置。现在还没有 Mapper，这些配置先写上，下一步接库后直接生效。
+mybatis-plus:
+  configuration:
+    # 把数据库下划线字段 category_id 自动映射到 Java 的驼峰 categoryId。
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      # 表里有 deleted 字段，下一步会配合逻辑删除：0 正常，1 已删。
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
