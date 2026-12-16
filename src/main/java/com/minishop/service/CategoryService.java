@@ -56,7 +56,7 @@ public class CategoryService {
      * 只返回 deleted = 0 的行。id 不存在，或已经软删除时，抛出 CategoryNotFoundException，
      * 由 ApiExceptionAdvice 转成 HTTP 404。不要返回 null，否则调用方会以为查成功了。
      *
-     * @param id 路径里的分类 id
+     * @param id 查询参数里的分类 id
      * @return 完整分类，含 name、时间、deleted
      */
     public Category getActiveById(Long id) {
@@ -112,8 +112,8 @@ public class CategoryService {
      * 找不到、或已经逻辑删除时，抛出 CategoryNotFoundException，由全局处理转成 404。
      * 不能在更新 0 行之后还返回成功。
      *
-     * @param id      路径里的分类 id
-     * @param request 已经通过校验的请求体，里面至少有 name
+     * @param id      请求体里的分类 id
+     * @param request 已经通过校验的请求体，里面有 id 和 name
      * @return 更新后的分类，含最新的 updatedAt
      */
     public Category update(Long id, CategoryUpdateRequest request) {

@@ -1,19 +1,27 @@
 package com.minishop.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
  * 修改分类时，前端传来的 JSON 请求体。
  * <p>
- * 路径里已经有分类 id，例如 PUT /api/categories/3，所以请求体不用再传 id。
- * 这一步只允许改名称，不改 deleted，也不改时间字段。
+ * 现在约定：查询用 GET，提交用 POST。修改不再走 PUT，也不把 id 放进路径。
+ * 所以 id 和 name 都放在请求体里，路径写成 POST /api/categories/update，一看就知道是改分类。
  * <p>
- * 示例 JSON：{"name":"家居生活"}
+ * 示例 JSON：{"id":3,"name":"家居生活"}
  */
 @Data
 public class CategoryUpdateRequest {
+
+    /**
+     * 要修改的分类 id。
+     * @NotNull：请求体里必须带 id，否则框架直接返回 400。
+     */
+    @NotNull(message = "分类 id 不能为空")
+    private Long id;
 
     /**
      * 新的分类名。

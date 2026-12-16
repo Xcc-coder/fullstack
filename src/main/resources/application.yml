@@ -14,11 +14,12 @@
 server:
   # HTTP 监听端口。用户在 IDEA 启动后可以访问：
   #   GET  http://localhost:8080/health
-  #   GET  http://localhost:8080/api/categories
-  #   GET  http://localhost:8080/api/categories/3
-  #   POST http://localhost:8080/api/categories   JSON 示例：{"name":"家居日用"}
-  #   PUT  http://localhost:8080/api/categories/3 JSON 示例：{"name":"家居生活"}
-  #   DELETE http://localhost:8080/api/categories/3   软删除，把 deleted 改成 1
+  # 分类接口约定：查询用 GET，提交用 POST，不用 PUT / DELETE。
+  #   GET  http://localhost:8080/api/categories/list
+  #   GET  http://localhost:8080/api/categories/get?id=3
+  #   POST http://localhost:8080/api/categories/create  JSON：{"name":"家居日用"}
+  #   POST http://localhost:8080/api/categories/update  JSON：{"id":3,"name":"家居生活"}
+  #   POST http://localhost:8080/api/categories/delete  JSON：{"id":3}
   port: 8080
 
 # spring：框架本身的配置都放在这一层下面。
@@ -30,7 +31,7 @@ spring:
   # ---------------------------------------------------------------------------
   # 数据源（MySQL）。这一步已经打开自动配置，启动时会按下面几项创建连接池。
   # 库没开、端口写错、或账号密码不对，应用会启动失败。
-  # 连上之后，GET / POST / PUT / DELETE /api/categories 才会真正读写 category 表。
+  # 连上之后，/api/categories/list、get、create、update、delete 才会真正读写 category 表。
   # ---------------------------------------------------------------------------
   datasource:
     # MySQL 驱动类名。Spring Boot 3 用 com.mysql.cj.jdbc.Driver，不要再用旧的 com.mysql.jdbc.Driver。
@@ -72,6 +73,6 @@ mybatis-plus:
       logic-delete-field: deleted
       # 已删除时，deleted 列的值。
       logic-delete-value: 1
-      # 未删除时，deleted 列的值。GET /api/categories 只返回这种行。
-      # DELETE /api/categories/{id} 会把这一列从 0 改成 1，不会把行从数据库里删掉。
+      # 未删除时，deleted 列的值。GET /api/categories/list 只返回这种行。
+      # POST /api/categories/delete 会把这一列从 0 改成 1，不会把行从数据库里删掉。
       logic-not-delete-value: 0

@@ -2,7 +2,7 @@
  * axios 实例。所有分类请求都从这里发出。
  *
  * baseURL 用相对路径 /api：
- * - 开发时浏览器请求当前 Vite 源，例如 http://localhost:5173/api/categories
+ * - 开发时浏览器请求当前 Vite 源，例如 http://localhost:5173/api/categories/list
  * - Vite 再把 /api 代理到 IDEA 里的 http://localhost:8080
  * - 页面代码里不要写死 127.0.0.1 或 8080
  */

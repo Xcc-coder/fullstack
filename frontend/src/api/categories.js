@@ -1,36 +1,39 @@
 /**
- * 分类接口。baseURL 已经是 /api，所以这里只写 /categories...
- * 最终浏览器看到的路径仍是 /api/categories。
+ * 分类接口。baseURL 已经是 /api，所以这里只写 /categories/...
  *
- * GET    /api/categories
- * GET    /api/categories/{id}
- * POST   /api/categories          body: { name }
- * PUT    /api/categories/{id}     body: { name }
- * DELETE /api/categories/{id}
+ * 约定：查询用 GET，提交用 POST。前端不再调用 PUT、DELETE。
+ *
+ * GET  /api/categories/list
+ * GET  /api/categories/get?id=
+ * POST /api/categories/create  body: { name }
+ * POST /api/categories/update  body: { id, name }
+ * POST /api/categories/delete  body: { id }
  */
 import http from './http.js'
 
 /** 查询未删除分类列表。 */
 export function listCategories() {
-  return http.get('/categories')
+  return http.get('/categories/list')
 }
 
 /** 按 id 查询一条未删除分类。 */
 export function getCategory(id) {
-  return http.get(`/categories/${id}`)
+  return http.get('/categories/get', {
+    params: { id },
+  })
 }
 
 /** 新增分类。 */
 export function createCategory(name) {
-  return http.post('/categories', { name })
+  return http.post('/categories/create', { name })
 }
 
-/** 修改未删除分类的名称。 */
+/** 修改未删除分类的名称。id 放在请求体里。 */
 export function updateCategory(id, name) {
-  return http.put(`/categories/${id}`, { name })
+  return http.post('/categories/update', { id, name })
 }
 
-/** 软删除分类。成功时后端返回 { id, message }。 */
+/** 软删除分类。HTTP 方法是 POST，不是 DELETE。成功时后端返回 { id, message }。 */
 export function deleteCategory(id) {
-  return http.delete(`/categories/${id}`)
+  return http.post('/categories/delete', { id })
 }

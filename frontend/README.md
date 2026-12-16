@@ -32,7 +32,9 @@ npm run dev
 
 axios 的 `baseURL` 是相对路径 `/api`。
 `vite.config.js` 把 `/api` 转到 `http://localhost:8080`。
-因此页面请求 `/api/categories` 时，实际打到后端 8080。
+因此页面请求 `/api/categories/list` 时，实际打到后端 8080。
+分类接口：GET list/get，POST create/update/delete。前端不再调用 PUT、DELETE。
+改完后端后，需要在 IDEA 里重启 MiniShopApplication，再刷新前端页面。
 
 ## 编译校验
 

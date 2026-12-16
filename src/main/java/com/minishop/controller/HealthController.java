@@ -30,7 +30,7 @@ public class HealthController {
      * 返回的 JSON 字段含义：
      * <ul>
      *   <li>status：固定 UP，表示当前进程认为自己活着。这里不探测 MySQL / Redis；
-     *       分类数据请看 GET /api/categories。</li>
+     *       分类数据请看 GET /api/categories/list。</li>
      *   <li>app：应用名，方便确认打到的是 miniShop，而不是本机其它 8080 服务。</li>
      *   <li>message：给人看的一句说明。</li>
      * </ul>
@@ -41,12 +41,12 @@ public class HealthController {
     public Map<String, Object> health() {
         // LinkedHashMap 保持插入顺序，返回的 JSON 字段顺序稳定，方便对照。
         Map<String, Object> body = new LinkedHashMap<>();
-        // 进程级存活标记。数据库是否查得到分类，请另外访问 GET /api/categories。
+        // 进程级存活标记。数据库是否查得到分类，请另外访问 GET /api/categories/list。
         body.put("status", "UP");
         // 应用标识，和 application.yml 里的 spring.application.name 对应。
         body.put("app", "mini-shop");
-        // 中文说明：应用已启动，分类列表走 /api/categories。
-        body.put("message", "miniShop 已启动，分类列表见 GET /api/categories");
+        // 中文说明：应用已启动，分类列表走 /api/categories/list。
+        body.put("message", "miniShop 已启动，分类列表见 GET /api/categories/list");
         return body;
     }
 }
