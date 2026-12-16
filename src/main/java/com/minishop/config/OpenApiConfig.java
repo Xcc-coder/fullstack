@@ -31,6 +31,6 @@ public class OpenApiConfig {
                         .version("0.0.1")
                         // 说明当前约定：查询 GET，提交 POST，不用 PUT / DELETE。
                         .description("简易商城后端。查询用 GET，提交用 POST，不用 PUT / DELETE。"
-                                + "当前包含健康检查、分类 list / get / create / update / delete，以及商品 list / create / update / delete。"));
+                                + "当前包含健康检查、分类 list / get / create / update / delete，以及商品 list / get / create / update / delete。"));
     }
 }

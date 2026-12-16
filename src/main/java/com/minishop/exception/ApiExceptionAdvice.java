@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
  * <p>
  * 按 id 查询、修改、删除分类时找不到分类，都会抛 CategoryNotFoundException，这里统一转成 404。
  * 新增、修改商品时，如果 categoryId 对应的分类不存在或已软删，走 CategoryNotFoundException，HTTP 404。
- * 修改商品时，如果商品 id 不存在或已软删，走 ProductNotFoundException，HTTP 404。
+ * 查询、修改、删除商品时，如果商品 id 不存在或已删除，走 ProductNotFoundException，HTTP 404。
  * 为什么用 404：请求字段本身合法，只是找不到目标记录，和分类详情找不到保持一致。
  * 字段校验失败、JSON 读不进去时，这里统一返回 400，JSON 里带中文 message，方便页面直接显示。
  */

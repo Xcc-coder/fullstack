@@ -17,8 +17,8 @@ import java.util.List;
 /**
  * 商品业务层。
  * <p>
- * 当前有四件事：查出未删除商品列表、新增一条商品、修改一条未删除商品、按 id 删除商品。
- * 分页以后再写。删除时内部仍把 deleted 改成 1，列表只查未删除行。
+ * 当前有五件事：查出未删除商品列表、按 id 查一条、新增、修改、按 id 删除。
+ * 分页以后再写。删除时内部仍把 deleted 改成 1，列表和详情只查未删除行。
  * Controller 不直接操作 Mapper，分类是否可用也在这里判断。
  */
 @Service
@@ -60,6 +60,30 @@ public class ProductService {
         wrapper.eq(status != null, Product::getStatus, status);
         wrapper.orderByAsc(Product::getId);
         return productMapper.selectList(wrapper);
+    }
+
+    /**
+     * 按 id 查询一条未删除商品。
+     * <p>
+     * 只返回 deleted = 0 的行。id 不存在，或已经删除时，抛出 ProductNotFoundException，
+     * 由 ApiExceptionAdvice 转成 HTTP 404。不要返回 null，否则调用方会以为查成功了。
+     * 404 文案用「商品不存在或已删除」，给用户看时不写实现细节。
+     *
+     * @param id 查询参数里的商品 id
+     * @return 完整商品，含 name、价格、库存、状态、时间
+     */
+    public Product getActiveById(Long id) {
+        // selectById 会生成 SELECT ... WHERE id = ? AND deleted = 0
+        // 因为实体上有 @TableLogic，已删除的行查出来是 null，和「id 不存在」走同一条失败路径。
+        Product product = productMapper.selectById(id);
+        if (product == null) {
+            throw new ProductNotFoundException(id);
+        }
+        // 再写一次 deleted 判断，是为了读代码时明确：这个接口绝不返回已删商品。
+        if (product.getDeleted() != null && product.getDeleted() != 0) {
+            throw new ProductNotFoundException(id);
+        }
+        return product;
     }
 
     /**

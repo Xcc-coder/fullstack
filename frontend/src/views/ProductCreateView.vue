@@ -1,6 +1,7 @@
 <script setup>
-// 商品页：列表 + 新增 + 修改 + 删除。
-// 调用 GET /api/products/list、GET /api/categories/list、POST /api/products/create、POST /api/products/update、POST /api/products/delete。
+// 商品页：列表 + 详情 + 新增 + 修改 + 删除。
+// 调用 GET /api/products/list、GET /api/products/get、GET /api/categories/list、
+// POST /api/products/create、POST /api/products/update、POST /api/products/delete。
 // 不做分页。
 import { onMounted, reactive, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -18,6 +19,9 @@ const {
   saving,
   created,
   editing,
+  selected,
+  detailLoading,
+  detailError,
   lastError,
   lastErrorStatus,
   lastErrorBody,
@@ -41,6 +45,23 @@ function fillForm(product) {
   form.price = product && product.price != null ? String(product.price) : ''
   form.stock = product && product.stock != null ? String(product.stock) : '0'
   form.status = product && product.status != null ? String(product.status) : '1'
+}
+
+function formatTime(value) {
+  // 接口返回的时间通常是 2026-12-16T23:00:00。展示时把中间的 T 换成空格，读起来更清楚。
+  if (!value) {
+    return '—'
+  }
+  return String(value).replace('T', ' ')
+}
+
+async function onView(item) {
+  await store.loadDetail(item.id)
+  // 窄屏时详情在列表下方。点查看后滚到详情区。
+  const detailEl = document.getElementById('product-detail')
+  if (detailEl) {
+    detailEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 }
 
 function onEdit(item) {
@@ -116,7 +137,7 @@ onMounted(async () => {
       <p class="mb-3 text-[19px] text-mute max-[760px]:text-[15px]">miniShop</p>
       <h1 class="m-0 text-[48px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink max-[760px]:text-[36px]">商品</h1>
       <p class="mx-auto mt-4 mb-0 max-w-[26em] text-[18px] leading-relaxed text-mute max-[760px]:text-[16px]">
-        查看现有商品，新增、修改或删除。
+        查看商品详情，新增、修改或删除。
       </p>
     </section>
 
@@ -178,7 +199,7 @@ onMounted(async () => {
               v-for="item in products"
               :key="item.id"
               class="min-w-0 overflow-visible rounded-[22px] border bg-white px-6 py-6"
-              :class="editing && editing.id === item.id ? 'border-brand' : 'border-[#ececf0]'"
+              :class="(editing && editing.id === item.id) || (selected && selected.id === item.id) ? 'border-brand' : 'border-[#ececf0]'"
             >
               <div class="flex items-start justify-between gap-4 max-[760px]:flex-col">
                 <div class="min-w-0">
@@ -189,7 +210,14 @@ onMounted(async () => {
                 </div>
                 <div class="flex shrink-0 gap-2 max-[760px]:w-full">
                   <button
-                    class="h-10 min-w-[76px] flex-1 cursor-pointer rounded-full border-0 bg-ink px-4 text-[14px] text-white"
+                    class="h-10 min-w-[72px] flex-1 cursor-pointer rounded-full border-0 bg-[#e8e8ed] px-4 text-[14px] text-ink"
+                    type="button"
+                    @click="onView(item)"
+                  >
+                    查看
+                  </button>
+                  <button
+                    class="h-10 min-w-[72px] flex-1 cursor-pointer rounded-full border-0 bg-ink px-4 text-[14px] text-white"
                     type="button"
                     @click="onEdit(item)"
                   >
@@ -209,7 +237,44 @@ onMounted(async () => {
           </ul>
         </section>
 
-        <aside class="min-w-0">
+        <aside class="flex min-w-0 flex-col gap-6">
+          <section id="product-detail" class="min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
+            <h2 class="m-0 text-[24px] font-semibold tracking-tight">商品详情</h2>
+            <p class="mt-2 mb-6 text-[15px] leading-relaxed text-mute">点列表里的「查看」，这里会显示名称、分类、价格、库存、状态和时间。</p>
+
+            <div v-if="detailLoading" class="rounded-[20px] bg-canvas px-5 py-12 text-center">
+              <div class="mx-auto mb-3 h-7 w-7 animate-pulse rounded-full bg-[#e8e8ed]"></div>
+              <p class="m-0 text-[15px] text-mute">正在载入详情…</p>
+            </div>
+            <div v-else-if="detailError" class="rounded-[20px] bg-canvas px-5 py-12 text-center">
+              <p class="m-0 text-[17px] font-semibold text-ink">没有这条商品</p>
+              <p class="mt-2 mb-0 text-[15px] text-danger">{{ detailError }}</p>
+            </div>
+            <div v-else-if="!selected" class="rounded-[20px] bg-canvas px-5 py-12 text-center">
+              <div class="mx-auto mb-4 h-12 w-12 rounded-full bg-white"></div>
+              <p class="m-0 text-[17px] font-semibold text-ink">尚未选择商品</p>
+              <p class="mx-auto mt-2 mb-0 max-w-[18em] text-[15px] text-mute">点左侧列表里的「查看」。</p>
+            </div>
+            <div v-else>
+              <p class="mt-0 mb-1 text-[13px] text-mute">编号 {{ selected.id }}</p>
+              <p class="mt-0 mb-5 text-[28px] leading-tight font-semibold tracking-tight">{{ selected.name }}</p>
+              <dl class="grid grid-cols-[72px_1fr] gap-y-2 text-[14px]">
+                <dt class="text-mute">分类</dt>
+                <dd class="m-0">{{ store.categoryName(selected.categoryId) }}</dd>
+                <dt class="text-mute">价格</dt>
+                <dd class="m-0">¥ {{ selected.price }}</dd>
+                <dt class="text-mute">库存</dt>
+                <dd class="m-0">{{ selected.stock }}</dd>
+                <dt class="text-mute">状态</dt>
+                <dd class="m-0">{{ selected.status === 1 ? '上架' : '下架' }}</dd>
+                <dt class="text-mute">创建</dt>
+                <dd class="m-0">{{ formatTime(selected.createdAt) }}</dd>
+                <dt class="text-mute">更新</dt>
+                <dd class="m-0">{{ formatTime(selected.updatedAt) }}</dd>
+              </dl>
+            </div>
+          </section>
+
           <section class="min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
             <h2 class="m-0 text-[24px] font-semibold tracking-tight">{{ editing ? '修改商品' : '新增商品' }}</h2>
             <p class="mt-2 mb-6 text-[15px] leading-relaxed text-mute">

@@ -32,6 +32,7 @@ import java.util.List;
  * 当前接口：
  * <ul>
  *   <li>GET /api/products/list</li>
+ *   <li>GET /api/products/get?id=</li>
  *   <li>POST /api/products/create</li>
  *   <li>POST /api/products/update</li>
  *   <li>POST /api/products/delete</li>
@@ -41,7 +42,7 @@ import java.util.List;
  * @Tag 把这些接口归到文档左侧的「商品」分组。
  */
 @RestController
-@Tag(name = "商品", description = "商品列表、新增、修改、删除。查询 GET，提交 POST。")
+@Tag(name = "商品", description = "商品列表、详情、新增、修改、删除。查询 GET，提交 POST。")
 @RequestMapping("/api/products")
 public class ProductController {
 
@@ -73,6 +74,26 @@ public class ProductController {
             @Parameter(description = "可选。1 上架，0 下架", example = "1")
             @RequestParam(value = "status", required = false) Integer status) {
         return productService.listActive(categoryId, status);
+    }
+
+    /**
+     * 按 id 查询一条商品。
+     * GET /api/products/get?id=1
+     *
+     * @param id 查询参数里的商品 id
+     * @return 未删除的完整商品
+     */
+    @Operation(summary = "商品详情", description = "按查询参数 id 取一条未删除商品。id 缺失或不是数字时返回 400；不存在或已删除时返回 404。")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "查到商品", content = @Content(schema = @Schema(implementation = Product.class))),
+            @ApiResponse(responseCode = "400", description = "缺少 id，或 id 不是数字"),
+            @ApiResponse(responseCode = "404", description = "商品不存在或已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
+    })
+    @GetMapping("/get")
+    public Product get(
+            @Parameter(description = "商品 id", required = true, example = "1")
+            @RequestParam("id") Long id) {
+        return productService.getActiveById(id);
     }
 
     /**

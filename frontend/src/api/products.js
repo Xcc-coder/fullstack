@@ -1,9 +1,10 @@
 /**
  * 商品接口。baseURL 已经是 /api。
- * 当前封装列表、新增、修改、删除。
+ * 当前封装列表、详情、新增、修改、删除。
  *
  * GET  /api/products/list
  * GET  /api/products/list?categoryId=
+ * GET  /api/products/get?id=
  * POST /api/products/create
  * POST /api/products/update
  * POST /api/products/delete  body: { id }
@@ -24,6 +25,18 @@ export function listProducts(categoryId) {
     params.categoryId = categoryId
   }
   return http.get('/products/list', { params })
+}
+
+/**
+ * 按 id 查询一条未删除商品。
+ * 不存在或已删除时，后端返回 404，message 含「商品不存在或已删除」。
+ *
+ * @param {string|number} id 商品 id
+ */
+export function getProduct(id) {
+  return http.get('/products/get', {
+    params: { id },
+  })
 }
 
 /**

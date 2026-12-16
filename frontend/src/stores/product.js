@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { listCategories } from '../api/categories.js'
-import { createProduct, deleteProduct, listProducts, updateProduct } from '../api/products.js'
+import { createProduct, deleteProduct, getProduct, listProducts, updateProduct } from '../api/products.js'
 
 export const useProductStore = defineStore('product', () => {
   // 未删除分类，给新增表单和列表筛选共用。
@@ -24,6 +24,10 @@ export const useProductStore = defineStore('product', () => {
   const created = ref(null)
   // 正在修改的商品。null 表示右侧表单处于新增模式。
   const editing = ref(null)
+  // 当前查看的商品详情。
+  const selected = ref(null)
+  const detailLoading = ref(false)
+  const detailError = ref('')
 
   const lastError = ref('')
   const lastErrorStatus = ref(null)
@@ -66,6 +70,28 @@ export const useProductStore = defineStore('product', () => {
       captureError(error)
     } finally {
       categoriesLoading.value = false
+    }
+  }
+
+  /**
+   * 按 id 拉详情。404 时清空选中项，并把后端 message 显示出来。
+   *
+   * @param {string|number} id 商品 id
+   */
+  async function loadDetail(id) {
+    detailLoading.value = true
+    detailError.value = ''
+    try {
+      const data = await getProduct(id)
+      selected.value = data
+      lastSuccess.value = `已加载商品 ${data.id}`
+      lastError.value = ''
+    } catch (error) {
+      selected.value = null
+      detailError.value = error.message || '详情加载失败'
+      captureError(error)
+    } finally {
+      detailLoading.value = false
     }
   }
 
@@ -132,6 +158,10 @@ export const useProductStore = defineStore('product', () => {
       const product = await updateProduct(payload)
       lastSuccess.value = `已修改商品 ${product.id}：${product.name}`
       editing.value = null
+      // 如果详情区正在看这条，改完后把最新值带回去。
+      if (selected.value && selected.value.id === product.id) {
+        selected.value = product
+      }
       await loadList()
       return product
     } catch (error) {
@@ -160,6 +190,9 @@ export const useProductStore = defineStore('product', () => {
       if (created.value && created.value.id === id) {
         created.value = null
       }
+      if (selected.value && selected.value.id === id) {
+        selected.value = null
+      }
       await loadList()
       return result
     } catch (error) {
@@ -181,6 +214,9 @@ export const useProductStore = defineStore('product', () => {
     saving,
     created,
     editing,
+    selected,
+    detailLoading,
+    detailError,
     lastError,
     lastErrorStatus,
     lastErrorBody,
@@ -189,6 +225,7 @@ export const useProductStore = defineStore('product', () => {
     categoryName,
     loadCategories,
     loadList,
+    loadDetail,
     create,
     startEdit,
     cancelEdit,
