@@ -15,7 +15,7 @@ import java.util.List;
  * 分类业务层。
  * <p>
  * Controller 不直接操作 Mapper，而是先调用 Service。
- * 当前有四件事：查出未删除分类列表、新增、按 id 修改名称、按 id 软删除。
+ * 当前有五件事：查出未删除分类列表、按 id 查一条、新增、按 id 修改名称、按 id 软删除。
  * 商品相关规则这一步都不写。
  * <p>
  * @Service 表示这是业务组件，Spring 启动时会创建它，并注入里面的 CategoryMapper。
@@ -48,6 +48,30 @@ public class CategoryService {
         wrapper.orderByAsc(Category::getId);
         // selectList 执行 SELECT。没有符合条件的行时，MyBatis Plus 返回空 ArrayList。
         return categoryMapper.selectList(wrapper);
+    }
+
+    /**
+     * 按 id 查询一条未删除分类。
+     * <p>
+     * 只返回 deleted = 0 的行。id 不存在，或已经软删除时，抛出 CategoryNotFoundException，
+     * 由 ApiExceptionAdvice 转成 HTTP 404。不要返回 null，否则调用方会以为查成功了。
+     *
+     * @param id 路径里的分类 id
+     * @return 完整分类，含 name、时间、deleted
+     */
+    public Category getActiveById(Long id) {
+        // selectById 会生成 SELECT ... WHERE id = ? AND deleted = 0
+        // 因为实体上有 @TableLogic，已软删的行查出来是 null，和「id 不存在」走同一条失败路径。
+        Category category = categoryMapper.selectById(id);
+        if (category == null) {
+            throw new CategoryNotFoundException(id);
+        }
+        // 再写一次 deleted 判断，是为了读代码时明确：这个接口绝不返回已删分类。
+        // 正常情况下 @TableLogic 已经保证 deleted 是 0；如果以后有人关掉逻辑删除，这里还能挡住。
+        if (category.getDeleted() != null && category.getDeleted() != 0) {
+            throw new CategoryNotFoundException(id);
+        }
+        return category;
     }
 
     /**

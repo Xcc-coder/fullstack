@@ -22,13 +22,15 @@ import java.util.Map;
 /**
  * 分类接口。
  * <p>
- * 当前提供四个接口：
+ * 当前提供五个接口：
  * <ul>
  *   <li>GET /api/categories：未删除分类列表</li>
+ *   <li>GET /api/categories/{id}：按 id 查一条未删除分类</li>
  *   <li>POST /api/categories：新增一条分类</li>
  *   <li>PUT /api/categories/{id}：按 id 修改未删除分类的名称</li>
  *   <li>DELETE /api/categories/{id}：按 id 软删除未删除分类</li>
  * </ul>
+ * GET 列表和 GET 详情路径不同：一个没有 {id}，一个有 {id}，Spring MVC 能区分开。
  * 不写商品接口，不接登录。
  * <p>
  * @RestController = @Controller + 返回值直接写成 HTTP 响应体。
@@ -58,6 +60,27 @@ public class CategoryController {
     public List<Category> list() {
         // 把查询交给 Service。Controller 里不写 SQL，也不直接注入 Mapper。
         return categoryService.listActive();
+    }
+
+    /**
+     * 按 id 查询一条分类。
+     * <p>
+     * 请求：GET http://localhost:8080/api/categories/3
+     * 这个接口没有 JSON 请求体，id 只放在路径里。
+     * <p>
+     * 成功时返回完整分类 JSON，例如：
+     * {"id":3,"name":"数码电器","createdAt":"...","updatedAt":"...","deleted":0}
+     * <p>
+     * 只返回 deleted = 0 的分类。id 不存在或已软删时，Service 抛出 CategoryNotFoundException，
+     * 最终 HTTP 404，JSON 和修改、删除接口相同。
+     *
+     * @param id 要查询的分类 id
+     * @return 未删除的完整分类
+     */
+    @GetMapping("/{id}")
+    public Category getById(@PathVariable Long id) {
+        // 是否存在、是否已软删，都由 Service 判断。Controller 只负责把 id 传进去、把结果返回。
+        return categoryService.getActiveById(id);
     }
 
     /**

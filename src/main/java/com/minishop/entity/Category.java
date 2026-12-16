@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
  * 数据库是下划线命名（created_at），Java 是驼峰（createdAt）。
  * application.yml 里打开了 map-underscore-to-camel-case，MyBatis Plus 会自动对上。
  * <p>
- * 列表查询、新增、修改、软删除都会用到这个实体。字段和表保持一一对应，不额外加表里没有的字段。
+ * 列表、按 id 查询、新增、修改、软删除都会用到这个实体。字段和表保持一一对应，不额外加表里没有的字段。
  */
 @Data
 // 告诉 MyBatis Plus：这个类对应哪一张表。不写的话它会按类名去猜表名。

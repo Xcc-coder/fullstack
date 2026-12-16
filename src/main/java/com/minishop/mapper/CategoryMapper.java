@@ -9,7 +9,7 @@ import org.apache.ibatis.annotations.Mapper;
  * <p>
  * Mapper 负责和数据库说话。继承 BaseMapper&lt;Category&gt; 之后，
  * 单表的增删改查方法已经由 MyBatis Plus 提供，例如 selectList、selectById、insert、updateById、deleteById。
- * 列表、新增、修改、软删除都走这些现成方法，所以接口里暂时不用自己写 SQL，也不用 XML。
+ * 列表、按 id 查询、新增、修改、软删除都走这些现成方法，所以接口里暂时不用自己写 SQL，也不用 XML。
  * 因为实体上有 @TableLogic：
  * 查询和更新会自动带上 deleted = 0；deleteById 会改写成 UPDATE deleted = 1，不会物理删行。
  * <p>

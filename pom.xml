@@ -43,8 +43,8 @@
 
     <!-- name / description 只是给人看的项目说明，不影响编译。 -->
     <name>mini-shop</name>
-    <!-- 已接 MySQL。分类目前有列表、新增、修改、软删除。商品、登录、前端仍未做。 -->
-    <description>简易商城后端：已接 MySQL，提供分类列表、新增、修改和软删除</description>
+    <!-- 已接 MySQL。分类目前有列表、按 id 查询、新增、修改、软删除。商品、登录、前端仍未做。 -->
+    <description>简易商城后端：已接 MySQL，提供分类查询、新增、修改和软删除</description>
 
     <!--
       properties：集中放版本和编码。
