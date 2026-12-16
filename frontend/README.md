@@ -1,6 +1,6 @@
 # miniShop 分类调试前端
 
-这是 `D:\miniShop` 的 Vue 3 + Vite 调试页，只对接后端已经存在的分类接口。
+这是 `D:\miniShop` 的 Vue 3 + Vite 页面。分类页在 `/`，商品新增页在 `/products`。
 
 ## 安装依赖
 
@@ -23,8 +23,9 @@ npm run dev
 ```
 
 3. 浏览器打开：
-   - `http://localhost:5173`
-   - 或 `http://127.0.0.1:5173`
+   - 分类：`http://localhost:5173/`
+   - 商品新增：`http://localhost:5173/products`
+   - 或把上面的 localhost 换成 `127.0.0.1`
 
 开发服务器配置了 `host: true`，这两个地址都可以。
 
@@ -32,8 +33,8 @@ npm run dev
 
 axios 的 `baseURL` 是相对路径 `/api`。
 `vite.config.js` 把 `/api` 转到 `http://localhost:8080`。
-因此页面请求 `/api/categories/list` 时，实际打到后端 8080。
-分类接口：GET list/get，POST create/update/delete。前端不再调用 PUT、DELETE。
+因此页面请求 `/api/categories/list`、`/api/products/create` 时，实际打到后端 8080。
+分类接口：GET list/get，POST create/update/delete。商品目前只有 POST /api/products/create。前端不再调用 PUT、DELETE。
 改完后端后，需要在 IDEA 里重启 MiniShopApplication，再刷新前端页面。
 
 ## 编译校验

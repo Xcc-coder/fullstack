@@ -14,7 +14,9 @@ import java.util.Map;
  * @RestControllerAdvice 会拦截所有 @RestController 抛出的异常。
  * 没有它的话，CategoryNotFoundException 会变成默认的 500，调用方看不出是「没找到」。
  * <p>
- * 按 id 查询、修改、删除时找不到分类，都会抛 CategoryNotFoundException，这里统一转成 404。
+ * 按 id 查询、修改、删除分类时找不到分类，都会抛 CategoryNotFoundException，这里统一转成 404。
+ * 新增商品时，如果 categoryId 对应的分类不存在或已软删，也走同一个 404。
+ * 为什么商品新增用 404：请求字段本身合法，只是找不到可用分类，和分类详情找不到保持一致。
  * 参数校验失败仍走 Spring 默认的 400，先不收进这里。
  */
 @RestControllerAdvice
