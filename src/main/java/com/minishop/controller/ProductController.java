@@ -5,6 +5,7 @@ import com.minishop.dto.ProductCreateRequest;
 import com.minishop.entity.Product;
 import com.minishop.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -12,22 +13,30 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 商品接口。
  * <p>
  * 路径风格和分类保持一致：查询用 GET，提交用 POST，不用 PUT / DELETE。
- * 这一步只提供新增：POST /api/products/create。
- * 列表、详情、修改、删除以后再补。
+ * 当前接口：
+ * <ul>
+ *   <li>GET /api/products/list</li>
+ *   <li>POST /api/products/create</li>
+ * </ul>
+ * 修改、删除、分页以后再补。
  * <p>
- * @Tag 把这个接口归到文档左侧的「商品」分组。
+ * @Tag 把这些接口归到文档左侧的「商品」分组。
  */
 @RestController
-@Tag(name = "商品", description = "商品新增。查询 GET，提交 POST。当前只有 create。")
+@Tag(name = "商品", description = "商品列表和新增。查询 GET，提交 POST。")
 @RequestMapping("/api/products")
 public class ProductController {
 
@@ -36,6 +45,30 @@ public class ProductController {
      */
     @Resource
     private ProductService productService;
+
+    /**
+     * 查询未删除商品列表。
+     * GET /api/products/list
+     * GET /api/products/list?categoryId=3
+     * GET /api/products/list?status=1
+     * GET /api/products/list?categoryId=3&status=1
+     * <p>
+     * 两个查询参数都是可选的。都不传时返回全部未删除商品。
+     * 这一步不分页。没有数据时返回 []，HTTP 仍是 200。
+     *
+     * @param categoryId 可选，按分类筛选
+     * @param status     可选，按上下架筛选
+     * @return 未删除商品数组
+     */
+    @Operation(summary = "商品列表", description = "只返回 deleted = 0 的商品。categoryId、status 都是可选查询参数；都不传时返回全部未删除商品。不分页。")
+    @GetMapping("/list")
+    public List<Product> list(
+            @Parameter(description = "可选。按分类 id 筛选", example = "3")
+            @RequestParam(value = "categoryId", required = false) Long categoryId,
+            @Parameter(description = "可选。1 上架，0 下架", example = "1")
+            @RequestParam(value = "status", required = false) Integer status) {
+        return productService.listActive(categoryId, status);
+    }
 
     /**
      * 新增商品。

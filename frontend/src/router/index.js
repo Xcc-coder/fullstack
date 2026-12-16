@@ -19,7 +19,7 @@ const router = createRouter({
     {
       path: '/products',
       name: 'product-create',
-      // 商品新增页。当前没有商品列表页。
+      // 商品页：列表和新增都在这里。
       component: ProductCreateView,
     },
   ],

@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
  * 商品实体，对应数据库表 product。
  * <p>
  * 字段和表一一对应。数据库下划线命名会自动映射到 Java 驼峰，例如 category_id -> categoryId。
- * 这一步只做新增，所以实体先把新增和回查会用到的字段写全。
+ * 列表和新增都会用到这个实体，所以字段按表结构写全。
  * <p>
  * @Schema 只给 Knife4j 文档看，不改变 JSON 字段名，也不改变入库逻辑。
  */

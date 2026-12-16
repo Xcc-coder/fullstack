@@ -1,26 +1,34 @@
 /**
- * 商品新增页的 Pinia 仓库。
- * 分类下拉、提交状态、成功结果和错误信息放这里，页面只负责表单展示。
+ * 商品页的 Pinia 仓库。
+ * 分类下拉、商品列表、筛选、提交状态和错误信息放这里。
  */
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { listCategories } from '../api/categories.js'
-import { createProduct } from '../api/products.js'
+import { createProduct, listProducts } from '../api/products.js'
 
 export const useProductStore = defineStore('product', () => {
-  // 未删除分类，给下拉框用。
+  // 未删除分类，给新增表单和列表筛选共用。
   const categories = ref([])
   const categoriesLoading = ref(false)
   const categoriesError = ref('')
 
+  // 当前列表。筛选变化后重新请求。
+  const products = ref([])
+  const listLoading = ref(false)
+  const listError = ref('')
+  // 空字符串表示不按分类筛选。
+  const filterCategoryId = ref('')
+
   const saving = ref(false)
-  // 最近一次新增成功后，后端返回的完整商品。
   const created = ref(null)
 
   const lastError = ref('')
   const lastErrorStatus = ref(null)
   const lastErrorBody = ref('')
   const lastSuccess = ref('')
+
+  const isEmpty = computed(() => !listLoading.value && !listError.value && products.value.length === 0)
 
   function clearFeedback() {
     lastError.value = ''
@@ -37,7 +45,13 @@ export const useProductStore = defineStore('product', () => {
     lastErrorBody.value = error && error.body != null ? JSON.stringify(error.body, null, 2) : ''
   }
 
-  /** 拉取分类列表，供下拉选择。 */
+  /** 用分类 id 换分类名。列表接口只返回 categoryId，页面要显示名称。 */
+  function categoryName(categoryId) {
+    const found = categories.value.find((item) => item.id === categoryId)
+    return found ? found.name : `分类 ${categoryId}`
+  }
+
+  /** 拉取分类列表，供下拉和筛选使用。 */
   async function loadCategories() {
     categoriesLoading.value = true
     categoriesError.value = ''
@@ -53,8 +67,24 @@ export const useProductStore = defineStore('product', () => {
     }
   }
 
+  /** 按当前筛选条件拉取商品列表。 */
+  async function loadList() {
+    listLoading.value = true
+    listError.value = ''
+    try {
+      const data = await listProducts(filterCategoryId.value)
+      products.value = Array.isArray(data) ? data : []
+    } catch (error) {
+      products.value = []
+      listError.value = error.message || '商品列表加载失败'
+      captureError(error)
+    } finally {
+      listLoading.value = false
+    }
+  }
+
   /**
-   * 提交新增。成功后保存后端返回的商品，页面至少能看到 id 和名称。
+   * 提交新增。成功后刷新列表，页面能马上看到新商品。
    *
    * @param {{categoryId:number, name:string, price:number, stock:number, status:number}} payload
    */
@@ -65,6 +95,7 @@ export const useProductStore = defineStore('product', () => {
       const product = await createProduct(payload)
       created.value = product
       lastSuccess.value = `已新增商品 ${product.id}：${product.name}`
+      await loadList()
       return product
     } catch (error) {
       created.value = null
@@ -79,13 +110,20 @@ export const useProductStore = defineStore('product', () => {
     categories,
     categoriesLoading,
     categoriesError,
+    products,
+    listLoading,
+    listError,
+    filterCategoryId,
     saving,
     created,
     lastError,
     lastErrorStatus,
     lastErrorBody,
     lastSuccess,
+    isEmpty,
+    categoryName,
     loadCategories,
+    loadList,
     create,
   }
 })

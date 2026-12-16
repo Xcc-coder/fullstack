@@ -1,5 +1,6 @@
 package com.minishop.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.minishop.dto.ProductCreateRequest;
 import com.minishop.entity.Category;
 import com.minishop.entity.Product;
@@ -9,10 +10,13 @@ import com.minishop.mapper.ProductMapper;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 /**
  * 商品业务层。
  * <p>
- * 这一步只做新增。列表、修改、删除以后再写，不要提前堆进来。
+ * 当前有两件事：查出未删除商品列表，以及新增一条商品。
+ * 修改、删除、分页以后再写。
  * Controller 不直接操作 Mapper，分类是否可用也在这里判断。
  */
 @Service
@@ -30,6 +34,31 @@ public class ProductService {
      */
     @Resource
     private CategoryMapper categoryMapper;
+
+    /**
+     * 查询未删除商品列表。
+     * <p>
+     * 只返回 deleted = 0 的行。没有查询参数时返回全部未删除商品。
+     * categoryId 有值时，只返回该分类下的商品。
+     * status 有值时，只返回该上架状态的商品：1 上架，0 下架。
+     * 两个参数都传时，条件同时生效。
+     * 这一步不分页，一次返回全部符合条件的行。
+     *
+     * @param categoryId 可选。按分类筛选；不传则不按分类过滤
+     * @param status     可选。按上下架筛选；不传则不按状态过滤
+     * @return 未删除商品，按 id 从小到大排列；没有数据时返回空列表
+     */
+    public List<Product> listActive(Long categoryId, Integer status) {
+        LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<>();
+        // 明确只查正常商品。实体上有 @TableLogic，这里再写一次，读代码时能直接看到过滤条件。
+        wrapper.eq(Product::getDeleted, 0);
+        // categoryId 没传就不加这个条件，避免把「没筛选」误写成 category_id IS NULL。
+        wrapper.eq(categoryId != null, Product::getCategoryId, categoryId);
+        // status 没传就不加这个条件。传了才区分上架 / 下架。
+        wrapper.eq(status != null, Product::getStatus, status);
+        wrapper.orderByAsc(Product::getId);
+        return productMapper.selectList(wrapper);
+    }
 
     /**
      * 新增一条商品，并返回写入后的完整记录。

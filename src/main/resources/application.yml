@@ -20,6 +20,8 @@ server:
   #   POST http://localhost:8080/api/categories/create  JSON：{"name":"家居日用"}
   #   POST http://localhost:8080/api/categories/update  JSON：{"id":3,"name":"家居生活"}
   #   POST http://localhost:8080/api/categories/delete  JSON：{"id":3}
+  #   GET  http://localhost:8080/api/products/list
+  #   GET  http://localhost:8080/api/products/list?categoryId=3&status=1
   #   POST http://localhost:8080/api/products/create
   #        JSON：{"categoryId":3,"name":"无线鼠标","price":99.00,"stock":10,"status":1}
   port: 8080
@@ -33,7 +35,7 @@ spring:
   # ---------------------------------------------------------------------------
   # 数据源（MySQL）。这一步已经打开自动配置，启动时会按下面几项创建连接池。
   # 库没开、端口写错、或账号密码不对，应用会启动失败。
-  # 连上之后，分类接口会读写 category 表，POST /api/products/create 会写入 product 表。
+  # 连上之后，分类接口会读写 category 表；GET /api/products/list 和 POST /api/products/create 会读写 product 表。
   # ---------------------------------------------------------------------------
   datasource:
     # MySQL 驱动类名。Spring Boot 3 用 com.mysql.cj.jdbc.Driver，不要再用旧的 com.mysql.jdbc.Driver。

@@ -1,7 +1,8 @@
 <script setup>
-// 商品新增页。只调用已有接口：GET /api/categories/list 和 POST /api/products/create。
-// 不做商品列表、修改、删除。
-import { onMounted, reactive } from 'vue'
+// 商品页：列表 + 新增。
+// 调用 GET /api/products/list、GET /api/categories/list、POST /api/products/create。
+// 不做修改、删除、分页。
+import { onMounted, reactive, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProductStore } from '../stores/product.js'
 
@@ -10,12 +11,17 @@ const {
   categories,
   categoriesLoading,
   categoriesError,
+  products,
+  listLoading,
+  listError,
+  filterCategoryId,
   saving,
   created,
   lastError,
   lastErrorStatus,
   lastErrorBody,
   lastSuccess,
+  isEmpty,
 } = storeToRefs(store)
 
 // 表单本地状态。提交时再转成后端需要的数字类型。
@@ -28,7 +34,6 @@ const form = reactive({
 })
 
 async function onSubmit() {
-  // 下拉值是字符串，提交前转成数字，避免后端把 "3" 当类型错误。
   const payload = {
     categoryId: form.categoryId === '' ? null : Number(form.categoryId),
     name: form.name,
@@ -38,7 +43,6 @@ async function onSubmit() {
   }
   try {
     await store.create(payload)
-    // 成功后清空名称和价格，分类和状态保留，方便连续录入。
     form.name = ''
     form.price = ''
   } catch {
@@ -46,22 +50,28 @@ async function onSubmit() {
   }
 }
 
-onMounted(() => {
-  store.loadCategories()
+// 筛选变化后重新拉列表。空值表示不过滤。
+watch(filterCategoryId, () => {
+  store.loadList()
+})
+
+onMounted(async () => {
+  await store.loadCategories()
+  await store.loadList()
 })
 </script>
 
 <template>
   <main class="overflow-x-visible bg-canvas pb-24">
-    <section class="mx-auto w-[min(760px,calc(100%-48px))] pt-16 pb-10 text-center max-[760px]:w-[min(760px,calc(100%-32px))] max-[760px]:pt-10">
+    <section class="mx-auto w-[min(1080px,calc(100%-48px))] pt-16 pb-10 text-center max-[760px]:w-[min(1080px,calc(100%-32px))] max-[760px]:pt-10">
       <p class="mb-3 text-[19px] text-mute max-[760px]:text-[15px]">miniShop</p>
-      <h1 class="m-0 text-[48px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink max-[760px]:text-[36px]">新增商品</h1>
+      <h1 class="m-0 text-[48px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink max-[760px]:text-[36px]">商品</h1>
       <p class="mx-auto mt-4 mb-0 max-w-[26em] text-[18px] leading-relaxed text-mute max-[760px]:text-[16px]">
-        选择分类，填写名称、价格和库存后提交。
+        查看现有商品，或新增一条。
       </p>
     </section>
 
-    <div class="mx-auto w-[min(760px,calc(100%-48px))] max-[760px]:w-[min(760px,calc(100%-32px))]">
+    <div class="mx-auto w-[min(1080px,calc(100%-48px))] max-[760px]:w-[min(1080px,calc(100%-32px))]">
       <p v-if="lastSuccess" class="mb-6 text-center text-[15px] text-mute">{{ lastSuccess }}</p>
 
       <div v-if="lastError" class="mb-8 text-center">
@@ -73,92 +83,142 @@ onMounted(() => {
         <pre v-if="lastErrorBody" class="mx-auto mt-3 overflow-auto whitespace-pre-wrap rounded-2xl bg-white px-4 py-3 text-left text-[12px] text-mute">{{ lastErrorBody }}</pre>
       </div>
 
-      <section class="min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
-        <p v-if="categoriesLoading" class="mb-6 text-center text-[15px] text-mute">正在载入分类…</p>
-        <p v-else-if="categoriesError" class="mb-6 text-center text-[15px] text-danger">分类没能载入：{{ categoriesError }}</p>
-        <p v-else-if="categories.length === 0" class="mb-6 text-center text-[15px] text-mute">还没有可用分类。请先到「分类」页新增一条。</p>
+      <div class="grid grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)] items-start gap-8 max-[900px]:grid-cols-1">
+        <section class="min-w-0">
+          <div class="mb-5 flex items-end justify-between gap-4 max-[760px]:flex-col max-[760px]:items-stretch">
+            <h2 class="m-0 text-[28px] font-semibold tracking-tight max-[760px]:text-[24px]">全部商品</h2>
+            <button
+              class="h-10 shrink-0 cursor-pointer rounded-full border-0 bg-[#e8e8ed] px-5 text-[14px] text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              type="button"
+              :disabled="listLoading"
+              @click="store.loadList()"
+            >
+              刷新
+            </button>
+          </div>
 
-        <form class="min-w-0" @submit.prevent="onSubmit">
-          <label class="mb-2 block text-[13px] text-mute" for="product-category">分类</label>
-          <!-- 下拉和输入框一样占满整行，避免右侧圆角被裁切。 -->
+          <label class="mb-2 block text-[13px] text-mute" for="filter-category">按分类筛选</label>
           <select
-            id="product-category"
-            v-model="form.categoryId"
-            class="mb-5 block h-12 w-full rounded-2xl border border-line bg-[#fbfbfd] px-4 text-[17px] text-ink outline-none focus:border-brand"
+            id="filter-category"
+            v-model="filterCategoryId"
+            class="mb-5 block h-12 w-full rounded-2xl border border-line bg-white px-4 text-[17px] text-ink outline-none focus:border-brand"
           >
-            <option value="">请选择分类</option>
+            <option value="">全部分类</option>
             <option v-for="item in categories" :key="item.id" :value="String(item.id)">
               {{ item.name }}
             </option>
           </select>
 
-          <label class="mb-2 block text-[13px] text-mute" for="product-name">商品名</label>
-          <input
-            id="product-name"
-            v-model="form.name"
-            class="mb-5 block h-12 w-full rounded-2xl border border-line bg-[#fbfbfd] px-4 text-[17px] text-ink outline-none focus:border-brand"
-            maxlength="100"
-            placeholder="例如：无线鼠标"
-          />
+          <div v-if="listLoading" class="rounded-[28px] bg-white px-8 py-20 text-center">
+            <div class="mx-auto mb-4 h-8 w-8 animate-pulse rounded-full bg-[#e8e8ed]"></div>
+            <p class="m-0 text-[17px] text-mute">正在载入商品…</p>
+          </div>
 
-          <label class="mb-2 block text-[13px] text-mute" for="product-price">价格</label>
-          <input
-            id="product-price"
-            v-model="form.price"
-            class="mb-5 block h-12 w-full rounded-2xl border border-line bg-[#fbfbfd] px-4 text-[17px] text-ink outline-none focus:border-brand"
-            inputmode="decimal"
-            placeholder="例如：99.00"
-          />
+          <div v-else-if="listError" class="rounded-[28px] bg-white px-8 py-20 text-center">
+            <p class="m-0 text-[21px] font-semibold text-ink">列表没能载入</p>
+            <p class="mx-auto mt-2 mb-0 max-w-[26em] text-[15px] text-danger">{{ listError }}</p>
+          </div>
 
-          <label class="mb-2 block text-[13px] text-mute" for="product-stock">库存</label>
-          <input
-            id="product-stock"
-            v-model="form.stock"
-            class="mb-5 block h-12 w-full rounded-2xl border border-line bg-[#fbfbfd] px-4 text-[17px] text-ink outline-none focus:border-brand"
-            inputmode="numeric"
-            placeholder="例如：10"
-          />
+          <div v-else-if="isEmpty" class="rounded-[28px] bg-white px-8 py-20 text-center">
+            <p class="m-0 text-[21px] font-semibold text-ink">还没有商品</p>
+            <p class="mx-auto mt-2 mb-0 max-w-[24em] text-[15px] text-mute">在右侧填写后提交，新增成功会出现在这里。</p>
+          </div>
 
-          <label class="mb-2 block text-[13px] text-mute" for="product-status">上架状态</label>
-          <select
-            id="product-status"
-            v-model="form.status"
-            class="mb-6 block h-12 w-full rounded-2xl border border-line bg-[#fbfbfd] px-4 text-[17px] text-ink outline-none focus:border-brand"
-          >
-            <option value="1">上架</option>
-            <option value="0">下架</option>
-          </select>
+          <ul v-else class="m-0 flex list-none flex-col gap-4 p-0">
+            <li
+              v-for="item in products"
+              :key="item.id"
+              class="min-w-0 overflow-visible rounded-[22px] border border-[#ececf0] bg-white px-6 py-6"
+            >
+              <div class="text-[22px] font-semibold tracking-tight text-ink">{{ item.name }}</div>
+              <div class="mt-2 text-[14px] text-mute">
+                {{ store.categoryName(item.categoryId) }} · ¥ {{ item.price }} · 库存 {{ item.stock }} · {{ item.status === 1 ? '上架' : '下架' }}
+              </div>
+            </li>
+          </ul>
+        </section>
 
-          <button
-            class="h-11 w-full cursor-pointer rounded-full border-0 bg-brand px-5 text-[15px] text-white disabled:cursor-not-allowed disabled:opacity-40 min-[480px]:w-auto"
-            type="submit"
-            :disabled="saving"
-          >
-            {{ saving ? '正在提交…' : '提交' }}
-          </button>
-        </form>
-      </section>
+        <aside class="min-w-0">
+          <section class="min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
+            <h2 class="m-0 text-[24px] font-semibold tracking-tight">新增商品</h2>
+            <p class="mt-2 mb-6 text-[15px] leading-relaxed text-mute">选择分类，填写名称、价格和库存后提交。</p>
 
-      <!-- 成功后展示后端返回的商品。至少能看到 id 和名称，其余字段一并列出方便对照。 -->
-      <section v-if="created" class="mt-6 min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
-        <h2 class="m-0 text-[24px] font-semibold tracking-tight">刚新增的商品</h2>
-        <p class="mt-2 mb-5 text-[15px] text-mute">下面是接口返回的完整结果。</p>
-        <dl class="grid grid-cols-[88px_1fr] gap-y-2 text-[15px]">
-          <dt class="text-mute">id</dt>
-          <dd class="m-0">{{ created.id }}</dd>
-          <dt class="text-mute">名称</dt>
-          <dd class="m-0">{{ created.name }}</dd>
-          <dt class="text-mute">分类</dt>
-          <dd class="m-0">{{ created.categoryId }}</dd>
-          <dt class="text-mute">价格</dt>
-          <dd class="m-0">{{ created.price }}</dd>
-          <dt class="text-mute">库存</dt>
-          <dd class="m-0">{{ created.stock }}</dd>
-          <dt class="text-mute">状态</dt>
-          <dd class="m-0">{{ created.status === 1 ? '上架' : '下架' }}</dd>
-        </dl>
-        <pre class="mt-5 overflow-auto whitespace-pre-wrap rounded-2xl bg-canvas px-4 py-3 text-[12px] text-mute">{{ JSON.stringify(created, null, 2) }}</pre>
-      </section>
+            <p v-if="categoriesLoading" class="mb-6 text-center text-[15px] text-mute">正在载入分类…</p>
+            <p v-else-if="categoriesError" class="mb-6 text-center text-[15px] text-danger">分类没能载入：{{ categoriesError }}</p>
+            <p v-else-if="categories.length === 0" class="mb-6 text-center text-[15px] text-mute">还没有可用分类。请先到「分类」页新增一条。</p>
+
+            <form class="min-w-0" @submit.prevent="onSubmit">
+              <label class="mb-2 block text-[13px] text-mute" for="product-category">分类</label>
+              <select
+                id="product-category"
+                v-model="form.categoryId"
+                class="mb-5 block h-12 w-full rounded-2xl border border-line bg-[#fbfbfd] px-4 text-[17px] text-ink outline-none focus:border-brand"
+              >
+                <option value="">请选择分类</option>
+                <option v-for="item in categories" :key="item.id" :value="String(item.id)">
+                  {{ item.name }}
+                </option>
+              </select>
+
+              <label class="mb-2 block text-[13px] text-mute" for="product-name">商品名</label>
+              <input
+                id="product-name"
+                v-model="form.name"
+                class="mb-5 block h-12 w-full rounded-2xl border border-line bg-[#fbfbfd] px-4 text-[17px] text-ink outline-none focus:border-brand"
+                maxlength="100"
+                placeholder="例如：无线鼠标"
+              />
+
+              <label class="mb-2 block text-[13px] text-mute" for="product-price">价格</label>
+              <input
+                id="product-price"
+                v-model="form.price"
+                class="mb-5 block h-12 w-full rounded-2xl border border-line bg-[#fbfbfd] px-4 text-[17px] text-ink outline-none focus:border-brand"
+                inputmode="decimal"
+                placeholder="例如：99.00"
+              />
+
+              <label class="mb-2 block text-[13px] text-mute" for="product-stock">库存</label>
+              <input
+                id="product-stock"
+                v-model="form.stock"
+                class="mb-5 block h-12 w-full rounded-2xl border border-line bg-[#fbfbfd] px-4 text-[17px] text-ink outline-none focus:border-brand"
+                inputmode="numeric"
+                placeholder="例如：10"
+              />
+
+              <label class="mb-2 block text-[13px] text-mute" for="product-status">上架状态</label>
+              <select
+                id="product-status"
+                v-model="form.status"
+                class="mb-6 block h-12 w-full rounded-2xl border border-line bg-[#fbfbfd] px-4 text-[17px] text-ink outline-none focus:border-brand"
+              >
+                <option value="1">上架</option>
+                <option value="0">下架</option>
+              </select>
+
+              <button
+                class="h-11 w-full cursor-pointer rounded-full border-0 bg-brand px-5 text-[15px] text-white disabled:cursor-not-allowed disabled:opacity-40 min-[480px]:w-auto"
+                type="submit"
+                :disabled="saving"
+              >
+                {{ saving ? '正在提交…' : '提交' }}
+              </button>
+            </form>
+          </section>
+
+          <section v-if="created" class="mt-6 min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
+            <h2 class="m-0 text-[24px] font-semibold tracking-tight">刚新增的商品</h2>
+            <p class="mt-2 mb-5 text-[15px] text-mute">下面是接口返回的结果，列表也已刷新。</p>
+            <dl class="grid grid-cols-[88px_1fr] gap-y-2 text-[15px]">
+              <dt class="text-mute">id</dt>
+              <dd class="m-0">{{ created.id }}</dd>
+              <dt class="text-mute">名称</dt>
+              <dd class="m-0">{{ created.name }}</dd>
+            </dl>
+          </section>
+        </aside>
+      </div>
     </div>
   </main>
 </template>
