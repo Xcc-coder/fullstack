@@ -33,7 +33,7 @@ export function updateCategory(id, name) {
   return http.post('/categories/update', { id, name })
 }
 
-/** 软删除分类。HTTP 方法是 POST，不是 DELETE。成功时后端返回 { id, message }。 */
+/** 删除分类。HTTP 方法是 POST，不是 DELETE。成功时后端返回 { id, message }。 */
 export function deleteCategory(id) {
   return http.post('/categories/delete', { id })
 }

@@ -120,13 +120,13 @@ export const useCategoryStore = defineStore('category', () => {
     }
   }
 
-  /** 软删除。成功后如果删的是当前详情，就清空选中项。 */
+  /** 删除分类。成功后如果删的是当前详情，就清空选中项。 */
   async function remove(id) {
     clearFeedback()
     saving.value = true
     try {
       const result = await deleteCategory(id)
-      lastSuccess.value = result && result.message ? result.message : `分类 ${id} 已软删除`
+      lastSuccess.value = result && result.message ? result.message : `分类 ${id} 已删除`
       if (selected.value && selected.value.id === id) {
         selected.value = null
       }

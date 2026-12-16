@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { listCategories } from '../api/categories.js'
-import { createProduct, listProducts, updateProduct } from '../api/products.js'
+import { createProduct, deleteProduct, listProducts, updateProduct } from '../api/products.js'
 
 export const useProductStore = defineStore('product', () => {
   // 未删除分类，给新增表单和列表筛选共用。
@@ -142,6 +142,34 @@ export const useProductStore = defineStore('product', () => {
     }
   }
 
+  /**
+   * 删除商品。成功后刷新列表。
+   * 如果正在修改的就是这一条，退出修改模式。
+   *
+   * @param {number} id 商品 id
+   */
+  async function remove(id) {
+    clearFeedback()
+    saving.value = true
+    try {
+      const result = await deleteProduct(id)
+      lastSuccess.value = result && result.message ? result.message : `商品 ${id} 已删除`
+      if (editing.value && editing.value.id === id) {
+        editing.value = null
+      }
+      if (created.value && created.value.id === id) {
+        created.value = null
+      }
+      await loadList()
+      return result
+    } catch (error) {
+      captureError(error)
+      throw error
+    } finally {
+      saving.value = false
+    }
+  }
+
   return {
     categories,
     categoriesLoading,
@@ -165,5 +193,6 @@ export const useProductStore = defineStore('product', () => {
     startEdit,
     cancelEdit,
     update,
+    remove,
   }
 })

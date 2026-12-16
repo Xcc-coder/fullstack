@@ -17,8 +17,8 @@ import java.util.List;
 /**
  * 商品业务层。
  * <p>
- * 当前有三件事：查出未删除商品列表、新增一条商品、修改一条未删除商品。
- * 删除、分页以后再写。
+ * 当前有四件事：查出未删除商品列表、新增一条商品、修改一条未删除商品、按 id 删除商品。
+ * 分页以后再写。删除时内部仍把 deleted 改成 1，列表只查未删除行。
  * Controller 不直接操作 Mapper，分类是否可用也在这里判断。
  */
 @Service
@@ -139,6 +139,38 @@ public class ProductService {
 
         // 再查一次，把 ON UPDATE 刷新后的 updatedAt 读回来。
         return productMapper.selectById(request.getId());
+    }
+
+    /**
+     * 按 id 删除一条未删除商品。
+     * <p>
+     * 内部不执行 DELETE FROM，只把 deleted 从 0 改成 1。
+     * 列表接口只查 deleted = 0，所以删完后这条不会再出现。
+     * 找不到、或已经 deleted = 1 时，抛出 ProductNotFoundException，最终 HTTP 404。
+     * 404 文案用「商品不存在或已删除」，给用户看时不写实现细节。
+     *
+     * @param id 要删除的商品 id
+     * @return 被删除的商品 id
+     */
+    public Long delete(Long id) {
+        // @TableLogic 会让 selectById 自动加上 deleted = 0。
+        // id 不存在，或已经删过，这里都是 null。
+        Product existing = productMapper.selectById(id);
+        if (existing == null) {
+            throw new ProductNotFoundException(id);
+        }
+        if (existing.getDeleted() != null && existing.getDeleted() != 0) {
+            throw new ProductNotFoundException(id);
+        }
+
+        // deleteById 在有 @TableLogic 时，会改写成 UPDATE product SET deleted = 1 WHERE id = ? AND deleted = 0。
+        int rows = productMapper.deleteById(id);
+        if (rows == 0) {
+            throw new ProductNotFoundException(id);
+        }
+
+        // 成功时把 id 交回给 Controller。删除后列表里已经看不到这条。
+        return id;
     }
 
     /**

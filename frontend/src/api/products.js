@@ -1,11 +1,12 @@
 /**
  * 商品接口。baseURL 已经是 /api。
- * 当前封装列表、新增、修改，不做删除。
+ * 当前封装列表、新增、修改、删除。
  *
  * GET  /api/products/list
  * GET  /api/products/list?categoryId=
  * POST /api/products/create
  * POST /api/products/update
+ * POST /api/products/delete  body: { id }
  * body: { categoryId, name, price, stock, status }
  * update 还要带 id
  */
@@ -41,4 +42,14 @@ export function createProduct(payload) {
  */
 export function updateProduct(payload) {
   return http.post('/products/update', payload)
+}
+
+/**
+ * 删除商品。HTTP 方法是 POST，不是 DELETE。
+ * 成功时后端返回 { id, message }，message 例如「商品已删除」。
+ *
+ * @param {number} id 商品 id
+ */
+export function deleteProduct(id) {
+  return http.post('/products/delete', { id })
 }

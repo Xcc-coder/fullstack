@@ -2,6 +2,8 @@ package com.minishop.controller;
 
 import com.minishop.dto.ApiErrorResult;
 import com.minishop.dto.ProductCreateRequest;
+import com.minishop.dto.ProductDeleteRequest;
+import com.minishop.dto.ProductDeleteResult;
 import com.minishop.dto.ProductUpdateRequest;
 import com.minishop.entity.Product;
 import com.minishop.service.ProductService;
@@ -32,13 +34,14 @@ import java.util.List;
  *   <li>GET /api/products/list</li>
  *   <li>POST /api/products/create</li>
  *   <li>POST /api/products/update</li>
+ *   <li>POST /api/products/delete</li>
  * </ul>
- * 删除、分页以后再补。
+ * 分页以后再补。
  * <p>
  * @Tag 把这些接口归到文档左侧的「商品」分组。
  */
 @RestController
-@Tag(name = "商品", description = "商品列表、新增、修改。查询 GET，提交 POST。")
+@Tag(name = "商品", description = "商品列表、新增、修改、删除。查询 GET，提交 POST。")
 @RequestMapping("/api/products")
 public class ProductController {
 
@@ -114,5 +117,34 @@ public class ProductController {
     @PostMapping("/update")
     public Product update(@Valid @RequestBody ProductUpdateRequest request) {
         return productService.update(request);
+    }
+
+    /**
+     * 删除商品。
+     * POST /api/products/delete
+     * Body：{"id":1}
+     * <p>
+     * id 为空返回 400。
+     * 商品不存在或已删除返回 404。
+     * 成功返回 { id, message }，message 为「商品已删除」。
+     *
+     * @param request 请求体，包含 id
+     * @return 含被删 id 和成功说明
+     */
+    @Operation(summary = "删除商品", description = "用 POST 提交，不用 DELETE 方法。请求体只需要 id。成功返回「商品已删除」。id 不存在或已经删除时返回 404。")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "删除成功", content = @Content(schema = @Schema(implementation = ProductDeleteResult.class))),
+            @ApiResponse(responseCode = "400", description = "id 为空"),
+            @ApiResponse(responseCode = "404", description = "商品不存在或已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
+    })
+    @PostMapping("/delete")
+    public ProductDeleteResult delete(@Valid @RequestBody ProductDeleteRequest request) {
+        Long deletedId = productService.delete(request.getId());
+
+        ProductDeleteResult body = new ProductDeleteResult();
+        body.setId(deletedId);
+        // 给页面和文档看的成功说明，只写「删除」。
+        body.setMessage("商品已删除");
+        return body;
     }
 }

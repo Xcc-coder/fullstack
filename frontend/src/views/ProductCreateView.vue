@@ -1,7 +1,7 @@
 <script setup>
-// 商品页：列表 + 新增 + 修改。
-// 调用 GET /api/products/list、GET /api/categories/list、POST /api/products/create、POST /api/products/update。
-// 不做删除、分页。
+// 商品页：列表 + 新增 + 修改 + 删除。
+// 调用 GET /api/products/list、GET /api/categories/list、POST /api/products/create、POST /api/products/update、POST /api/products/delete。
+// 不做分页。
 import { onMounted, reactive, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProductStore } from '../stores/product.js'
@@ -58,6 +58,22 @@ function onCancelEdit() {
   fillForm(null)
 }
 
+async function onDelete(item) {
+  const confirmed = window.confirm(`确定删除商品 ${item.id}：${item.name} 吗？删除后列表里不会再显示它。`)
+  if (!confirmed) {
+    return
+  }
+  try {
+    await store.remove(item.id)
+    // 删掉的如果就是当前正在改的那条，把表单清空，避免还停在已删除的商品上。
+    if (!editing.value) {
+      fillForm(null)
+    }
+  } catch {
+    // 错误已经写进 store。
+  }
+}
+
 async function onSubmit() {
   const payload = {
     categoryId: form.categoryId === '' ? null : Number(form.categoryId),
@@ -100,7 +116,7 @@ onMounted(async () => {
       <p class="mb-3 text-[19px] text-mute max-[760px]:text-[15px]">miniShop</p>
       <h1 class="m-0 text-[48px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink max-[760px]:text-[36px]">商品</h1>
       <p class="mx-auto mt-4 mb-0 max-w-[26em] text-[18px] leading-relaxed text-mute max-[760px]:text-[16px]">
-        查看现有商品，新增一条，或修改已有商品。
+        查看现有商品，新增、修改或删除。
       </p>
     </section>
 
@@ -171,13 +187,23 @@ onMounted(async () => {
                     {{ store.categoryName(item.categoryId) }} · ¥ {{ item.price }} · 库存 {{ item.stock }} · {{ item.status === 1 ? '上架' : '下架' }}
                   </div>
                 </div>
-                <button
-                  class="h-10 shrink-0 cursor-pointer rounded-full border-0 bg-ink px-4 text-[14px] text-white"
-                  type="button"
-                  @click="onEdit(item)"
-                >
-                  修改
-                </button>
+                <div class="flex shrink-0 gap-2 max-[760px]:w-full">
+                  <button
+                    class="h-10 min-w-[76px] flex-1 cursor-pointer rounded-full border-0 bg-ink px-4 text-[14px] text-white"
+                    type="button"
+                    @click="onEdit(item)"
+                  >
+                    修改
+                  </button>
+                  <button
+                    class="h-10 min-w-[76px] flex-1 cursor-pointer rounded-full border border-[#f0c7c7] bg-[#fff5f5] px-4 text-[14px] text-danger disabled:cursor-not-allowed disabled:opacity-40"
+                    type="button"
+                    :disabled="saving"
+                    @click="onDelete(item)"
+                  >
+                    删除
+                  </button>
+                </div>
               </div>
             </li>
           </ul>

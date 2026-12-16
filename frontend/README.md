@@ -24,7 +24,7 @@ npm run dev
 
 3. 浏览器打开：
    - 分类：`http://localhost:5173/`
-   - 商品列表、新增和修改：`http://localhost:5173/products`
+   - 商品列表、新增、修改和删除：`http://localhost:5173/products`
    - 或把上面的 localhost 换成 `127.0.0.1`
 
 开发服务器配置了 `host: true`，这两个地址都可以。
@@ -33,8 +33,8 @@ npm run dev
 
 axios 的 `baseURL` 是相对路径 `/api`。
 `vite.config.js` 把 `/api` 转到 `http://localhost:8080`。
-因此页面请求 `/api/categories/list`、`/api/products/list`、`/api/products/create`、`/api/products/update` 时，实际打到后端 8080。
-分类接口：GET list/get，POST create/update/delete。商品目前有 GET /api/products/list、POST /api/products/create、POST /api/products/update。前端不再调用 PUT、DELETE。
+因此页面请求 `/api/categories/list`、`/api/products/list`、`/api/products/create`、`/api/products/update`、`/api/products/delete` 时，实际打到后端 8080。
+分类接口：GET list/get，POST create/update/delete。商品目前有 GET /api/products/list、POST /api/products/create、POST /api/products/update、POST /api/products/delete。前端不再调用 PUT、DELETE。
 改完后端后，需要在 IDEA 里重启 MiniShopApplication，再刷新前端页面。
 
 ## 编译校验

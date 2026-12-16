@@ -1,6 +1,6 @@
 <script setup>
 // 分类调试首页。数据来自 Pinia，请求来自 axios 封装。
-// 这一版只改视觉和布局，列表 / 详情 / 新增 / 修改 / 软删除的调用保持原样。
+// 这一版只改视觉和布局，列表 / 详情 / 新增 / 修改 / 删除的调用保持原样。
 import { onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useLocalStorage } from '@vueuse/core'
@@ -64,7 +64,7 @@ async function onDelete(id) {
   if (targetId == null) {
     return
   }
-  const confirmed = window.confirm(`确定软删除分类 ${targetId} 吗？删除后列表里不会再显示它。`)
+  const confirmed = window.confirm(`确定删除分类 ${targetId} 吗？删除后列表里不会再显示它。`)
   if (!confirmed) {
     return
   }
@@ -262,7 +262,7 @@ onMounted(() => {
                   :disabled="saving"
                   @click="onDelete(selected.id)"
                 >
-                  软删除
+                  删除
                 </button>
               </div>
             </div>

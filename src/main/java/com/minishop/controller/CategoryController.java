@@ -48,7 +48,7 @@ import java.util.List;
  * @Operation 描述每一个接口。这些注解只影响文档，不改变路径和业务。
  */
 @RestController
-@Tag(name = "商品分类", description = "分类列表、详情、新增、修改、软删除。查询 GET，提交 POST。")
+@Tag(name = "商品分类", description = "分类列表、详情、新增、修改、删除。查询 GET，提交 POST。")
 @RequestMapping("/api/categories")
 public class CategoryController {
 
@@ -77,7 +77,7 @@ public class CategoryController {
      * @param id 查询参数里的分类 id
      * @return 未删除的完整分类
      */
-    @Operation(summary = "分类详情", description = "按查询参数 id 取一条未删除分类。id 缺失或不是数字时返回 400；不存在或已软删时返回 404。")
+    @Operation(summary = "分类详情", description = "按查询参数 id 取一条未删除分类。id 缺失或不是数字时返回 400；不存在或已删除时返回 404。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "查到分类", content = @Content(schema = @Schema(implementation = Category.class))),
             @ApiResponse(responseCode = "400", description = "缺少 id，或 id 不是数字"),
@@ -133,9 +133,9 @@ public class CategoryController {
      * @param request 请求体，包含 id
      * @return 含被删 id 的简单结果
      */
-    @Operation(summary = "软删除分类", description = "用 POST 提交，不用 DELETE 方法。把 deleted 从 0 改成 1。id 不存在或已经删除时返回 404。")
+    @Operation(summary = "删除分类", description = "用 POST 提交，不用 DELETE 方法。请求体只需要 id。id 不存在或已经删除时返回 404。")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "软删除成功", content = @Content(schema = @Schema(implementation = CategoryDeleteResult.class))),
+            @ApiResponse(responseCode = "200", description = "删除成功", content = @Content(schema = @Schema(implementation = CategoryDeleteResult.class))),
             @ApiResponse(responseCode = "400", description = "id 为空"),
             @ApiResponse(responseCode = "404", description = "分类不存在或已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
     })
@@ -146,7 +146,7 @@ public class CategoryController {
         // 字段仍是 id 和 message，和原先 Map 返回保持一致。
         CategoryDeleteResult body = new CategoryDeleteResult();
         body.setId(deletedId);
-        body.setMessage("分类已软删除");
+        body.setMessage("分类已删除");
         return body;
     }
 }
