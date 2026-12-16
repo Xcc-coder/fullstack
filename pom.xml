@@ -43,7 +43,8 @@
 
     <!-- name / description 只是给人看的项目说明，不影响编译。 -->
     <name>mini-shop</name>
-    <description>简易商城后端最小骨架：先能启动和健康检查，业务接口下一步再写</description>
+    <!-- 这一步已经接上 MySQL，并提供分类列表接口。商品完整 CRUD、登录、前端仍未做。 -->
+    <description>简易商城后端：已接 MySQL，提供分类列表查询</description>
 
     <!--
       properties：集中放版本和编码。
@@ -88,9 +89,7 @@
 
         <!--
           MyBatis Plus 的 Spring Boot 3 起步依赖。
-          下一步写 Mapper 查 category、product 表时会用到。
-          现在只把依赖放进来。启动类排除了数据源自动配置，
-          所以即使本机 MySQL 没开，项目也能先启动。
+          这一步已经打开自动配置，CategoryMapper 继承 BaseMapper 后就能查 category 表。
           版本写在上面的 mybatis-plus.version，因为父工程不管它。
         -->
         <dependency>
@@ -114,7 +113,7 @@
         <!--
           Spring Data Redis 起步依赖。
           下一步做登录态、验证码、缓存时会用。课程 Redis 先本机 host/port。
-          现在启动类排除了 Redis 自动配置，本机 Redis 没开也不会让应用起不来。
+          这一步仍在启动类排除 Redis 自动配置，本机 Redis 没开也不会让应用起不来。
         -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

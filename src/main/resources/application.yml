@@ -2,18 +2,19 @@
 # 简易商城后端的 Spring Boot 配置文件。
 # 语法是 YAML：用缩进表示层级，冒号后面是值。缩进必须用空格，不要用 Tab。
 #
-# 为什么现在这样写：
-# 1. 端口先定为 8080，和课程一致。本机如果 8080 被占用，改这里的数字即可。
-# 2. MySQL、Redis 的连接信息先写上，方便下一步打开；当前启动类已经排除了
-#    数据源和 Redis 的自动配置，所以即使本机 MySQL / Redis 没开、账号密码
-#    还是占位，应用也能先启动，并访问 GET /health。
-# 3. 下面的用户名、密码是本地占位。请改成你自己机器上的值，不要把真实密码
-#    提交到公开仓库。
+# 这一步相对骨架改了什么：
+# 1. 启动类已经打开数据源和 MyBatis Plus，下面的 MySQL 配置会在启动时真正生效。
+# 2. 本机 MySQL 跑在 Docker 容器 mysql-8.4.9 里，宿主机映射端口是 3307，不是默认的 3306。
+#    所以 JDBC 地址写成 127.0.0.1:3307。如果你以后改了端口映射，只改这一处数字。
+# 3. Redis 配置继续留着，但启动类仍排除 Redis 自动配置，这一步不会去连 Redis。
+# 4. 用户名、密码请继续用你自己本机的值。不要把真实密码提交到公开仓库。
 # =============================================================================
 
 # server：嵌入式 Tomcat 的配置。
 server:
-  # HTTP 监听端口。浏览器或 Postman 访问 http://localhost:8080/health
+  # HTTP 监听端口。浏览器访问：
+  #   http://localhost:8080/health
+  #   http://localhost:8080/api/categories
   port: 8080
 
 # spring：框架本身的配置都放在这一层下面。
@@ -23,32 +24,29 @@ spring:
     name: mini-shop
 
   # ---------------------------------------------------------------------------
-  # 数据源（MySQL）。配置已经写好，但现在还不会真正连库。
-  # 原因：启动类 MiniShopApplication 排除了 DataSource 相关自动配置。
-  # 这样写是为了：本机 MySQL 没开、或密码还没改对时，骨架仍然能启动。
-  # 下一步连库时：
-  #   1. 先在 Navicat 确认库 mini_shop 已建好（可用项目内 sql/schema.sql 对照）；
-  #   2. 把下面的 username / password 改成自己的；
-  #   3. 删掉启动类上的 exclude，重新启动。
+  # 数据源（MySQL）。这一步已经打开自动配置，启动时会按下面几项创建连接池。
+  # 库没开、端口写错、或账号密码不对，应用会启动失败。
+  # 连上之后，GET /api/categories 才会真正去查 category 表。
   # ---------------------------------------------------------------------------
   datasource:
     # MySQL 驱动类名。Spring Boot 3 用 com.mysql.cj.jdbc.Driver，不要再用旧的 com.mysql.jdbc.Driver。
     driver-class-name: com.mysql.cj.jdbc.Driver
-    # JDBC 地址：本机 3306，库名 mini_shop。
-    # characterEncoding=UTF-8 是 JDBC 能识别的字符集写法；库本身的字符集是 utf8mb4，
-    # 排序规则在库上是 utf8mb4_0900_ai_ci，建库语句见 sql/schema.sql。
-    # connectionCollation 告诉 MySQL 连接使用的排序规则，和建库时保持一致。
-    # serverTimezone=Asia/Shanghai 避免 MySQL 把时间当成 GMT，导致 created_at 对不上本地时间。
-    url: jdbc:mysql://127.0.0.1:3306/mini_shop?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_0900_ai_ci&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
-    # 用户名占位。常见本机安装是 root；如果你建了别的账号，改成你自己的。
+    # JDBC 地址：本机 Docker MySQL 映射到 3307，库名 mini_shop。
+    # characterEncoding=UTF-8 是 JDBC 能识别的字符集写法；库和表的字符集是 utf8mb4。
+    # connectionCollation=utf8mb4_0900_ai_ci 让这次连接按项目约定的排序规则比较字符串。
+    # 建库脚本见 sql/schema.sql。若你在 Navicat 里建库时选了别的排序规则，连接仍可用，但建议和脚本保持一致。
+    # 容器里的 MySQL 系统时区是 UTC。只写 serverTimezone 还不够，会话仍可能按 UTC 写 CURRENT_TIMESTAMP。
+    # connectionTimeZone=Asia/Shanghai 加上 forceConnectionTimeZoneToSession=true，
+    # 会让这次连接的会话时区变成东八区，created_at / updated_at 才能对上你电脑的本地时间。
+    url: jdbc:mysql://127.0.0.1:3307/mini_shop?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_0900_ai_ci&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false
+    # 本机账号。你已经改过的话保持原样；如果换了账号，改成你自己的。
     username: root
-    # 密码占位。请改成你本机 MySQL 的真实密码。这里不是生产密码。
-    password: your_mysql_password
+    # 本机密码。请保持为你自己的值，不要改回占位，也不要发到聊天或提交到公开仓库。
+    password: local@123
 
   # ---------------------------------------------------------------------------
-  # Redis。先写 host / port，密码允许为空，注明后面再用。
-  # 当前启动类排除了 Redis 自动配置，所以本机 Redis 没开也不会导致启动失败。
-  # 下一步用 Redis 做缓存或登录态时，再打开自动配置，并按你的 Redis 实际情况改密码。
+  # Redis。这一步仍然不接。启动类排除了 Redis 自动配置，所以本机 Redis 没开也不会导致启动失败。
+  # 下一步用 Redis 做缓存或登录态时，再打开自动配置，并按你的 Redis 实际情况确认密码。
   # ---------------------------------------------------------------------------
   data:
     redis:
@@ -56,18 +54,19 @@ spring:
       host: 127.0.0.1
       # Redis 端口。未改默认配置时是 6379。
       port: 6379
-      # 密码可空。课程基础环境里 Docker Redis 用过密码，下一步若你的 Redis 开了密码，在这里填。
-      # 现在留空：表示「先占个位置，后面再用」，不是已经连上了。
-      password:
+      # 密码先留在配置里备用。这一步启动不会读取它去连 Redis。
+      password: foobared
 
-# MyBatis Plus 的预留配置。现在还没有 Mapper，这些配置先写上，下一步接库后直接生效。
+# MyBatis Plus 配置。数据源打开后，这些项会真正影响查询结果的映射方式。
 mybatis-plus:
   configuration:
-    # 把数据库下划线字段 category_id 自动映射到 Java 的驼峰 categoryId。
+    # 把数据库下划线字段 created_at 自动映射到 Java 的驼峰 createdAt。
     map-underscore-to-camel-case: true
   global-config:
     db-config:
-      # 表里有 deleted 字段，下一步会配合逻辑删除：0 正常，1 已删。
+      # 全局逻辑删除字段名。和 Category 实体上的 @TableLogic 一起，查询时默认只看未删除行。
       logic-delete-field: deleted
+      # 已删除时，deleted 列的值。
       logic-delete-value: 1
+      # 未删除时，deleted 列的值。GET /api/categories 只返回这种行。
       logic-not-delete-value: 0
