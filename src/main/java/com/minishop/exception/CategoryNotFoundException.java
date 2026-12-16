@@ -5,7 +5,8 @@ package com.minishop.exception;
  * <p>
  * 为什么要单独做一个异常，而不是返回 null 或空对象：
  * <ul>
- *   <li>修改接口如果找不到可改的分类，必须明确失败，不能假装成功。</li>
+ *   <li>修改、删除接口如果找不到可操作的分类，必须明确失败，不能假装成功。</li>
+ *   <li>已经软删除的分类再删一次，也走这个异常，对应 HTTP 404。</li>
  *   <li>Service 只负责判断「有没有这条未删除分类」，不负责拼 HTTP 响应。</li>
  *   <li>后面的 ApiExceptionAdvice 会抓住这个异常，转成 404 JSON。</li>
  * </ul>

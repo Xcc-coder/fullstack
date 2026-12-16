@@ -15,8 +15,8 @@ import java.util.List;
  * 分类业务层。
  * <p>
  * Controller 不直接操作 Mapper，而是先调用 Service。
- * 当前有三件事：查出未删除分类列表、新增一条分类、按 id 修改未删除分类的名称。
- * 删除、商品相关规则这一步都不写。
+ * 当前有四件事：查出未删除分类列表、新增、按 id 修改名称、按 id 软删除。
+ * 商品相关规则这一步都不写。
  * <p>
  * @Service 表示这是业务组件，Spring 启动时会创建它，并注入里面的 CategoryMapper。
  */
@@ -120,5 +120,39 @@ public class CategoryService {
 
         // 再查一次，把表上 ON UPDATE CURRENT_TIMESTAMP 刷新后的 updatedAt 读回来。
         return categoryMapper.selectById(id);
+    }
+
+    /**
+     * 按 id 软删除一条未删除分类。
+     * <p>
+     * 软删除的意思：不执行 SQL 的 DELETE FROM，只把 deleted 从 0 改成 1。
+     * 行还留在表里，但列表接口只查 deleted = 0，所以删完后这条不会再出现。
+     * <p>
+     * 找不到、或已经是 deleted = 1 时，抛出 CategoryNotFoundException，最终 HTTP 404。
+     * 再删同一个 id 也会 404，因为第二次已经找不到未删除行。
+     *
+     * @param id 要删除的分类 id
+     * @return 被软删除的分类 id，方便调用方确认删的是哪一条
+     */
+    public Long delete(Long id) {
+        // 先确认目标存在且未删除。
+        // @TableLogic 会让 selectById 自动加上 deleted = 0。
+        // id 不存在，或已经删过，这里都是 null。
+        Category existing = categoryMapper.selectById(id);
+        if (existing == null) {
+            throw new CategoryNotFoundException(id);
+        }
+
+        // deleteById 在有 @TableLogic 时，不会生成 DELETE FROM category WHERE id = ?。
+        // MyBatis Plus 会改写成：UPDATE category SET deleted = 1 WHERE id = ? AND deleted = 0。
+        // 这就是软删除，和表设计、列表只查 deleted = 0 保持一致。
+        int rows = categoryMapper.deleteById(id);
+        if (rows == 0) {
+            // 并发期间这条可能刚被别人删掉。影响行数为 0 时同样按找不到处理，不要假装成功。
+            throw new CategoryNotFoundException(id);
+        }
+
+        // 成功时把 id 交回给 Controller。删除接口不需要再返回整行，因为列表里已经看不到它。
+        return id;
     }
 }

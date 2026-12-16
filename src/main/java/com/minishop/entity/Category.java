@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
  * 数据库是下划线命名（created_at），Java 是驼峰（createdAt）。
  * application.yml 里打开了 map-underscore-to-camel-case，MyBatis Plus 会自动对上。
  * <p>
- * 列表查询、新增、修改都会用到这个实体。字段和表保持一一对应，不额外加表里没有的字段。
+ * 列表查询、新增、修改、软删除都会用到这个实体。字段和表保持一一对应，不额外加表里没有的字段。
  */
 @Data
 // 告诉 MyBatis Plus：这个类对应哪一张表。不写的话它会按类名去猜表名。
@@ -52,9 +52,10 @@ public class Category {
     /**
      * 逻辑删除标记。对应表字段 deleted：0 正常，1 已删。
      * <p>
-     * @TableLogic 的作用：调用 MyBatis Plus 的查询时，会自动加上 deleted = 0。
-     * 所以 GET /api/categories 即使不手写 WHERE，也不会把已删分类查出来。
-     * Service 里仍会再写一次 deleted = 0，方便对照「接口要求查未删除列表」这句话。
+     * @TableLogic 的作用有两层：
+     * 1. 查询时自动加上 deleted = 0，所以列表和按 id 查找都看不到已删分类。
+     * 2. 调用 deleteById 时，不会物理 DELETE，而是 UPDATE 把 deleted 改成 1。
+     * Service 列表方法里仍会再写一次 deleted = 0，方便对照「接口要求查未删除列表」这句话。
      */
     @TableLogic
     private Integer deleted;
