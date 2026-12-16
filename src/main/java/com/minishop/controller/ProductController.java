@@ -2,6 +2,7 @@ package com.minishop.controller;
 
 import com.minishop.dto.ApiErrorResult;
 import com.minishop.dto.ProductCreateRequest;
+import com.minishop.dto.ProductUpdateRequest;
 import com.minishop.entity.Product;
 import com.minishop.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,13 +31,14 @@ import java.util.List;
  * <ul>
  *   <li>GET /api/products/list</li>
  *   <li>POST /api/products/create</li>
+ *   <li>POST /api/products/update</li>
  * </ul>
- * 修改、删除、分页以后再补。
+ * 删除、分页以后再补。
  * <p>
  * @Tag 把这些接口归到文档左侧的「商品」分组。
  */
 @RestController
-@Tag(name = "商品", description = "商品列表和新增。查询 GET，提交 POST。")
+@Tag(name = "商品", description = "商品列表、新增、修改。查询 GET，提交 POST。")
 @RequestMapping("/api/products")
 public class ProductController {
 
@@ -89,5 +91,28 @@ public class ProductController {
     @PostMapping("/create")
     public Product create(@Valid @RequestBody ProductCreateRequest request) {
         return productService.create(request);
+    }
+
+    /**
+     * 修改商品。
+     * POST /api/products/update
+     * Body：{"id":1,"categoryId":3,"name":"无线鼠标","price":89.00,"stock":8,"status":1}
+     * <p>
+     * 字段校验失败返回 400。
+     * 商品 id 不存在或已软删返回 404。
+     * 分类不存在或已软删也返回 404。
+     *
+     * @param request 请求体
+     * @return 更新后的完整商品
+     */
+    @Operation(summary = "修改商品", description = "用 POST 提交，不用 PUT。校验与新增相同。商品或分类不存在、已删除时返回 404。成功返回更新后的完整商品。")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "修改成功", content = @Content(schema = @Schema(implementation = Product.class))),
+            @ApiResponse(responseCode = "400", description = "字段校验失败"),
+            @ApiResponse(responseCode = "404", description = "商品或分类不存在、已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
+    })
+    @PostMapping("/update")
+    public Product update(@Valid @RequestBody ProductUpdateRequest request) {
+        return productService.update(request);
     }
 }

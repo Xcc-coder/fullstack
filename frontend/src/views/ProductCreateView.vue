@@ -1,7 +1,7 @@
 <script setup>
-// 商品页：列表 + 新增。
-// 调用 GET /api/products/list、GET /api/categories/list、POST /api/products/create。
-// 不做修改、删除、分页。
+// 商品页：列表 + 新增 + 修改。
+// 调用 GET /api/products/list、GET /api/categories/list、POST /api/products/create、POST /api/products/update。
+// 不做删除、分页。
 import { onMounted, reactive, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProductStore } from '../stores/product.js'
@@ -17,6 +17,7 @@ const {
   filterCategoryId,
   saving,
   created,
+  editing,
   lastError,
   lastErrorStatus,
   lastErrorBody,
@@ -33,6 +34,30 @@ const form = reactive({
   status: '1',
 })
 
+function fillForm(product) {
+  // 把当前商品值填进表单。下拉和输入都用字符串，和 v-model 保持一致。
+  form.categoryId = product && product.categoryId != null ? String(product.categoryId) : ''
+  form.name = product && product.name ? product.name : ''
+  form.price = product && product.price != null ? String(product.price) : ''
+  form.stock = product && product.stock != null ? String(product.stock) : '0'
+  form.status = product && product.status != null ? String(product.status) : '1'
+}
+
+function onEdit(item) {
+  store.startEdit(item)
+  fillForm(item)
+  // 窄屏时表单在列表下方。点修改后滚到表单，当前值已经填好。
+  const formEl = document.getElementById('product-form')
+  if (formEl) {
+    formEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+}
+
+function onCancelEdit() {
+  store.cancelEdit()
+  fillForm(null)
+}
+
 async function onSubmit() {
   const payload = {
     categoryId: form.categoryId === '' ? null : Number(form.categoryId),
@@ -42,9 +67,17 @@ async function onSubmit() {
     status: form.status === '' ? 1 : Number(form.status),
   }
   try {
-    await store.create(payload)
-    form.name = ''
-    form.price = ''
+    if (editing.value) {
+      await store.update({
+        id: editing.value.id,
+        ...payload,
+      })
+      fillForm(null)
+    } else {
+      await store.create(payload)
+      form.name = ''
+      form.price = ''
+    }
   } catch {
     // 错误已经写进 store。
   }
@@ -67,7 +100,7 @@ onMounted(async () => {
       <p class="mb-3 text-[19px] text-mute max-[760px]:text-[15px]">miniShop</p>
       <h1 class="m-0 text-[48px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink max-[760px]:text-[36px]">商品</h1>
       <p class="mx-auto mt-4 mb-0 max-w-[26em] text-[18px] leading-relaxed text-mute max-[760px]:text-[16px]">
-        查看现有商品，或新增一条。
+        查看现有商品，新增一条，或修改已有商品。
       </p>
     </section>
 
@@ -128,11 +161,23 @@ onMounted(async () => {
             <li
               v-for="item in products"
               :key="item.id"
-              class="min-w-0 overflow-visible rounded-[22px] border border-[#ececf0] bg-white px-6 py-6"
+              class="min-w-0 overflow-visible rounded-[22px] border bg-white px-6 py-6"
+              :class="editing && editing.id === item.id ? 'border-brand' : 'border-[#ececf0]'"
             >
-              <div class="text-[22px] font-semibold tracking-tight text-ink">{{ item.name }}</div>
-              <div class="mt-2 text-[14px] text-mute">
-                {{ store.categoryName(item.categoryId) }} · ¥ {{ item.price }} · 库存 {{ item.stock }} · {{ item.status === 1 ? '上架' : '下架' }}
+              <div class="flex items-start justify-between gap-4 max-[760px]:flex-col">
+                <div class="min-w-0">
+                  <div class="text-[22px] font-semibold tracking-tight text-ink">{{ item.name }}</div>
+                  <div class="mt-2 text-[14px] text-mute">
+                    {{ store.categoryName(item.categoryId) }} · ¥ {{ item.price }} · 库存 {{ item.stock }} · {{ item.status === 1 ? '上架' : '下架' }}
+                  </div>
+                </div>
+                <button
+                  class="h-10 shrink-0 cursor-pointer rounded-full border-0 bg-ink px-4 text-[14px] text-white"
+                  type="button"
+                  @click="onEdit(item)"
+                >
+                  修改
+                </button>
               </div>
             </li>
           </ul>
@@ -140,14 +185,16 @@ onMounted(async () => {
 
         <aside class="min-w-0">
           <section class="min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
-            <h2 class="m-0 text-[24px] font-semibold tracking-tight">新增商品</h2>
-            <p class="mt-2 mb-6 text-[15px] leading-relaxed text-mute">选择分类，填写名称、价格和库存后提交。</p>
+            <h2 class="m-0 text-[24px] font-semibold tracking-tight">{{ editing ? '修改商品' : '新增商品' }}</h2>
+            <p class="mt-2 mb-6 text-[15px] leading-relaxed text-mute">
+              {{ editing ? '表单已带出当前值，改完后保存。' : '选择分类，填写名称、价格和库存后提交。' }}
+            </p>
 
             <p v-if="categoriesLoading" class="mb-6 text-center text-[15px] text-mute">正在载入分类…</p>
             <p v-else-if="categoriesError" class="mb-6 text-center text-[15px] text-danger">分类没能载入：{{ categoriesError }}</p>
             <p v-else-if="categories.length === 0" class="mb-6 text-center text-[15px] text-mute">还没有可用分类。请先到「分类」页新增一条。</p>
 
-            <form class="min-w-0" @submit.prevent="onSubmit">
+            <form id="product-form" class="min-w-0" @submit.prevent="onSubmit">
               <label class="mb-2 block text-[13px] text-mute" for="product-category">分类</label>
               <select
                 id="product-category"
@@ -197,13 +244,24 @@ onMounted(async () => {
                 <option value="0">下架</option>
               </select>
 
-              <button
-                class="h-11 w-full cursor-pointer rounded-full border-0 bg-brand px-5 text-[15px] text-white disabled:cursor-not-allowed disabled:opacity-40 min-[480px]:w-auto"
-                type="submit"
-                :disabled="saving"
-              >
-                {{ saving ? '正在提交…' : '提交' }}
-              </button>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  class="h-11 min-w-[120px] flex-1 cursor-pointer rounded-full border-0 bg-brand px-5 text-[15px] text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  type="submit"
+                  :disabled="saving"
+                >
+                  {{ saving ? '正在提交…' : (editing ? '保存修改' : '提交') }}
+                </button>
+                <button
+                  v-if="editing"
+                  class="h-11 min-w-[120px] flex-1 cursor-pointer rounded-full border-0 bg-[#e8e8ed] px-5 text-[15px] text-ink"
+                  type="button"
+                  :disabled="saving"
+                  @click="onCancelEdit"
+                >
+                  取消
+                </button>
+              </div>
             </form>
           </section>
 

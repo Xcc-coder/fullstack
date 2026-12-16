@@ -2,9 +2,11 @@ package com.minishop.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.minishop.dto.ProductCreateRequest;
+import com.minishop.dto.ProductUpdateRequest;
 import com.minishop.entity.Category;
 import com.minishop.entity.Product;
 import com.minishop.exception.CategoryNotFoundException;
+import com.minishop.exception.ProductNotFoundException;
 import com.minishop.mapper.CategoryMapper;
 import com.minishop.mapper.ProductMapper;
 import jakarta.annotation.Resource;
@@ -15,8 +17,8 @@ import java.util.List;
 /**
  * 商品业务层。
  * <p>
- * 当前有两件事：查出未删除商品列表，以及新增一条商品。
- * 修改、删除、分页以后再写。
+ * 当前有三件事：查出未删除商品列表、新增一条商品、修改一条未删除商品。
+ * 删除、分页以后再写。
  * Controller 不直接操作 Mapper，分类是否可用也在这里判断。
  */
 @Service
@@ -71,16 +73,8 @@ public class ProductService {
      * @return 新建后的商品，包含数据库生成的 id 和时间
      */
     public Product create(ProductCreateRequest request) {
-        // 先确认分类可用。Category 实体有 @TableLogic，selectById 只会查到 deleted = 0 的行。
-        // 分类不存在，或已经软删，这里都是 null。
-        Category category = categoryMapper.selectById(request.getCategoryId());
-        if (category == null) {
-            throw new CategoryNotFoundException(request.getCategoryId());
-        }
-        // 再挡一层：即使以后有人关掉逻辑删除，已删分类也不能拿来挂商品。
-        if (category.getDeleted() != null && category.getDeleted() != 0) {
-            throw new CategoryNotFoundException(request.getCategoryId());
-        }
+        // 分类校验抽到 requireActiveCategory，修改时走同一套规则。
+        requireActiveCategory(request.getCategoryId());
 
         // trim 商品名，避免库里留下首尾空格。
         String name = request.getName().trim();
@@ -101,5 +95,64 @@ public class ProductService {
 
         // 再查一次，把数据库生成的 createdAt / updatedAt 读回来。
         return productMapper.selectById(product.getId());
+    }
+
+    /**
+     * 修改一条未删除商品，并返回更新后的完整记录。
+     * <p>
+     * 商品 id 不存在或已软删：抛 ProductNotFoundException，HTTP 404。
+     * 分类不存在或已软删：抛 CategoryNotFoundException，HTTP 404。
+     * 不能在更新 0 行之后还返回成功。
+     *
+     * @param request 已经通过字段校验的请求体
+     * @return 更新后的商品
+     */
+    public Product update(ProductUpdateRequest request) {
+        // Product 实体有 @TableLogic，selectById 只会查到 deleted = 0 的行。
+        Product existing = productMapper.selectById(request.getId());
+        if (existing == null) {
+            throw new ProductNotFoundException(request.getId());
+        }
+        if (existing.getDeleted() != null && existing.getDeleted() != 0) {
+            throw new ProductNotFoundException(request.getId());
+        }
+
+        // 分类校验和新增相同：必须是未删除分类。
+        requireActiveCategory(request.getCategoryId());
+
+        String name = request.getName().trim();
+
+        // 只准备要改的字段。null 字段默认不写进 UPDATE，所以这里把业务字段都 set 上。
+        Product toUpdate = new Product();
+        toUpdate.setId(request.getId());
+        toUpdate.setCategoryId(request.getCategoryId());
+        toUpdate.setName(name);
+        toUpdate.setPrice(request.getPrice());
+        toUpdate.setStock(request.getStock());
+        toUpdate.setStatus(request.getStatus());
+
+        // updateById 会带上 deleted = 0。影响行数为 0 时按找不到处理。
+        int rows = productMapper.updateById(toUpdate);
+        if (rows == 0) {
+            throw new ProductNotFoundException(request.getId());
+        }
+
+        // 再查一次，把 ON UPDATE 刷新后的 updatedAt 读回来。
+        return productMapper.selectById(request.getId());
+    }
+
+    /**
+     * 确认分类存在且未删除。新增和修改共用这一段，避免两处写出不一样的规则。
+     *
+     * @param categoryId 请求里的分类 id
+     */
+    private void requireActiveCategory(Long categoryId) {
+        Category category = categoryMapper.selectById(categoryId);
+        if (category == null) {
+            throw new CategoryNotFoundException(categoryId);
+        }
+        if (category.getDeleted() != null && category.getDeleted() != 0) {
+            throw new CategoryNotFoundException(categoryId);
+        }
     }
 }

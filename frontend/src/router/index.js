@@ -1,6 +1,6 @@
 /**
  * 路由表。
- * / 是分类页，/products 是商品新增页。顶栏用这两个地址切换。
+ * / 是分类页，/products 是商品页。顶栏用这两个地址切换。
  */
 import { createRouter, createWebHistory } from 'vue-router'
 import CategoryDebugView from '../views/CategoryDebugView.vue'
@@ -19,7 +19,7 @@ const router = createRouter({
     {
       path: '/products',
       name: 'product-create',
-      // 商品页：列表和新增都在这里。
+      // 商品页：列表、新增、修改都在这里。
       component: ProductCreateView,
     },
   ],

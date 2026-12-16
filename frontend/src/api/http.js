@@ -10,7 +10,7 @@ import axios from 'axios'
 
 /**
  * 从后端错误体里抽出给人看的说明。
- * 404 会有 message；400 常常只有 Spring 默认的 error / path。
+ * 400 / 404 都会带 message。如果没有 message，再退回 Spring 默认的 error / path。
  *
  * @param {number|undefined} status
  * @param {any} body
@@ -20,6 +20,15 @@ export function formatBackendError(status, body) {
   if (body && typeof body === 'object') {
     if (typeof body.message === 'string' && body.message.trim() !== '') {
       return body.message
+    }
+    // Spring 默认 400 体有时把字段错误放在 errors 数组里。
+    if (Array.isArray(body.errors) && body.errors.length > 0) {
+      const texts = body.errors
+        .map((item) => (item && (item.defaultMessage || item.message)) || '')
+        .filter((text) => text)
+      if (texts.length > 0) {
+        return texts.join('；')
+      }
     }
     if (typeof body.error === 'string' && body.error.trim() !== '') {
       const pathText = body.path ? `，路径 ${body.path}` : ''

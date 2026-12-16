@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { listCategories } from '../api/categories.js'
-import { createProduct, listProducts } from '../api/products.js'
+import { createProduct, listProducts, updateProduct } from '../api/products.js'
 
 export const useProductStore = defineStore('product', () => {
   // 未删除分类，给新增表单和列表筛选共用。
@@ -22,6 +22,8 @@ export const useProductStore = defineStore('product', () => {
 
   const saving = ref(false)
   const created = ref(null)
+  // 正在修改的商品。null 表示右侧表单处于新增模式。
+  const editing = ref(null)
 
   const lastError = ref('')
   const lastErrorStatus = ref(null)
@@ -106,6 +108,40 @@ export const useProductStore = defineStore('product', () => {
     }
   }
 
+  /** 进入修改模式。页面会把这条商品的当前值填进表单。 */
+  function startEdit(product) {
+    editing.value = product
+    created.value = null
+    clearFeedback()
+  }
+
+  /** 取消修改，回到新增表单。 */
+  function cancelEdit() {
+    editing.value = null
+  }
+
+  /**
+   * 提交修改。成功后刷新列表，并退出修改模式。
+   *
+   * @param {{id:number, categoryId:number, name:string, price:number, stock:number, status:number}} payload
+   */
+  async function update(payload) {
+    clearFeedback()
+    saving.value = true
+    try {
+      const product = await updateProduct(payload)
+      lastSuccess.value = `已修改商品 ${product.id}：${product.name}`
+      editing.value = null
+      await loadList()
+      return product
+    } catch (error) {
+      captureError(error)
+      throw error
+    } finally {
+      saving.value = false
+    }
+  }
+
   return {
     categories,
     categoriesLoading,
@@ -116,6 +152,7 @@ export const useProductStore = defineStore('product', () => {
     filterCategoryId,
     saving,
     created,
+    editing,
     lastError,
     lastErrorStatus,
     lastErrorBody,
@@ -125,5 +162,8 @@ export const useProductStore = defineStore('product', () => {
     loadCategories,
     loadList,
     create,
+    startEdit,
+    cancelEdit,
+    update,
   }
 })

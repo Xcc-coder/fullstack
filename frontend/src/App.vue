@@ -1,5 +1,5 @@
 <script setup>
-// 根组件：顶栏 + 路由出口。分类页和商品新增页都从这里切换。
+// 根组件：顶栏 + 路由出口。分类页和商品页都从这里切换。
 import { useRoute } from 'vue-router'
 
 const route = useRoute()

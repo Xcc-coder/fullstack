@@ -10,7 +10,7 @@ import lombok.Data;
  * 这个类只给 Knife4j 当错误模型用，不改变异常处理逻辑。
  */
 @Data
-@Schema(description = "分类不存在或已删除时的错误响应")
+@Schema(description = "业务失败时的错误响应，字段为 status 和 message")
 public class ApiErrorResult {
 
     /**
@@ -20,8 +20,8 @@ public class ApiErrorResult {
     private Integer status;
 
     /**
-     * 错误说明，例如：分类不存在或已删除，id=99
+     * 错误说明，例如：商品不存在或已删除，id=9
      */
-    @Schema(description = "错误说明", example = "分类不存在或已删除，id=99")
+    @Schema(description = "错误说明", example = "商品不存在或已删除，id=9")
     private String message;
 }

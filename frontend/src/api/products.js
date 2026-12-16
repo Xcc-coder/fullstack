@@ -1,11 +1,13 @@
 /**
  * 商品接口。baseURL 已经是 /api。
- * 当前封装列表和新增，不做修改、删除。
+ * 当前封装列表、新增、修改，不做删除。
  *
  * GET  /api/products/list
  * GET  /api/products/list?categoryId=
  * POST /api/products/create
+ * POST /api/products/update
  * body: { categoryId, name, price, stock, status }
+ * update 还要带 id
  */
 import http from './http.js'
 
@@ -30,4 +32,13 @@ export function listProducts(categoryId) {
  */
 export function createProduct(payload) {
   return http.post('/products/create', payload)
+}
+
+/**
+ * 修改商品。HTTP 方法是 POST，不是 PUT。
+ *
+ * @param {{id:number, categoryId:number, name:string, price:number, stock:number, status:number}} payload
+ */
+export function updateProduct(payload) {
+  return http.post('/products/update', payload)
 }
