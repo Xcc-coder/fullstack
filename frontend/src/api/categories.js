@@ -2,6 +2,8 @@
  * 分类接口。baseURL 已经是 /api，所以这里只写 /categories/...
  *
  * 约定：查询用 GET，提交用 POST。前端不再调用 PUT、DELETE。
+ * 后端返回 { code, message, data }。拦截器在 code=200 时把 data 交给这里的调用方。
+ * 所以 listCategories 拿到的仍是分类数组，get / create / update 拿到的仍是分类对象。
  *
  * GET  /api/categories/list
  * GET  /api/categories/get?id=

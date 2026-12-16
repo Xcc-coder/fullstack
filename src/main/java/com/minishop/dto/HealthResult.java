@@ -6,8 +6,8 @@ import lombok.Data;
 /**
  * 健康检查的返回对象。
  * <p>
- * 字段和原先 Map 返回的 JSON 完全一致：status、app、message。
- * 改成这个类，只是为了让 Knife4j 能展示每个字段的中文说明，不改变接口行为。
+ * 字段仍是 status、app、message。
+ * 统一返回体启用后，这个对象放在 data 里，不再单独作为最外层 JSON。
  */
 @Data
 // @Schema 告诉文档：这是一个响应模型，并给出整体说明。

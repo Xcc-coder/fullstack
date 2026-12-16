@@ -4,24 +4,30 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 /**
- * 业务 404 的返回对象说明。
+ * 统一失败返回体的文档模型。
  * <p>
- * 真正返回仍由 ApiExceptionAdvice 组装 Map，字段同样是 status 和 message。
- * 这个类只给 Knife4j 当错误模型用，不改变异常处理逻辑。
+ * 真正返回由 ApiExceptionAdvice 组装 ApiResult，字段同样是 code、message、data。
+ * 这个类只给 Knife4j 当失败响应说明用，data 在文档示例里是 null。
  */
 @Data
-@Schema(description = "业务失败时的错误响应，字段为 status 和 message")
+@Schema(description = "统一失败返回体。code 与 HTTP 状态对应，data 为 null。")
 public class ApiErrorResult {
 
     /**
-     * HTTP 语义上的业务状态，404 时这里也是 404。
+     * 失败业务码，400 或 404 等。
      */
-    @Schema(description = "状态码", example = "404")
-    private Integer status;
+    @Schema(description = "失败业务码，与 HTTP 状态对应", example = "404")
+    private Integer code;
 
     /**
      * 错误说明，例如：商品不存在或已删除，id=9
      */
     @Schema(description = "错误说明", example = "商品不存在或已删除，id=9")
     private String message;
+
+    /**
+     * 失败时没有业务对象。
+     */
+    @Schema(description = "失败时为 null", nullable = true)
+    private Object data;
 }

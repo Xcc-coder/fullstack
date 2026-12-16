@@ -1,6 +1,7 @@
 package com.minishop.controller;
 
 import com.minishop.dto.ApiErrorResult;
+import com.minishop.dto.ApiResult;
 import com.minishop.dto.ProductCreateRequest;
 import com.minishop.dto.ProductDeleteRequest;
 import com.minishop.dto.ProductDeleteResult;
@@ -29,6 +30,7 @@ import java.util.List;
  * 商品接口。
  * <p>
  * 路径风格和分类保持一致：查询用 GET，提交用 POST，不用 PUT / DELETE。
+ * 成功和失败都返回统一结构 { code, message, data }。原来的商品对象放在 data 里。
  * 当前接口：
  * <ul>
  *   <li>GET /api/products/list</li>
@@ -37,17 +39,17 @@ import java.util.List;
  *   <li>POST /api/products/update</li>
  *   <li>POST /api/products/delete</li>
  * </ul>
- * 分页以后再补。
+ * 分页以后再补。业务规则不变，只是 JSON 外壳换成统一返回体。
  * <p>
  * @Tag 把这些接口归到文档左侧的「商品」分组。
  */
 @RestController
-@Tag(name = "商品", description = "商品列表、详情、新增、修改、删除。查询 GET，提交 POST。")
+@Tag(name = "商品", description = "商品列表、详情、新增、修改、删除。查询 GET，提交 POST。成功响应为统一返回体。")
 @RequestMapping("/api/products")
 public class ProductController {
 
     /**
-     * 商品业务。Controller 只负责接请求、调 Service、把结果返回。
+     * 商品业务。Controller 只负责接请求、调 Service、把结果包进统一返回体。
      */
     @Resource
     private ProductService productService;
@@ -60,20 +62,21 @@ public class ProductController {
      * GET /api/products/list?categoryId=3&status=1
      * <p>
      * 两个查询参数都是可选的。都不传时返回全部未删除商品。
-     * 这一步不分页。没有数据时返回 []，HTTP 仍是 200。
+     * 这一步不分页。没有数据时 data 为 []，HTTP 仍是 200，code 仍是 200。
      *
      * @param categoryId 可选，按分类筛选
      * @param status     可选，按上下架筛选
-     * @return 未删除商品数组
+     * @return 统一返回体，data 为未删除商品数组
      */
-    @Operation(summary = "商品列表", description = "只返回 deleted = 0 的商品。categoryId、status 都是可选查询参数；都不传时返回全部未删除商品。不分页。")
+    @Operation(summary = "商品列表", description = "成功 code=200，data 为未删除商品数组。categoryId、status 都是可选查询参数；都不传时返回全部未删除商品。不分页。没有数据时 data 为 []。")
+    @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为商品数组", content = @Content(schema = @Schema(implementation = ApiResult.class)))
     @GetMapping("/list")
-    public List<Product> list(
+    public ApiResult<List<Product>> list(
             @Parameter(description = "可选。按分类 id 筛选", example = "3")
             @RequestParam(value = "categoryId", required = false) Long categoryId,
             @Parameter(description = "可选。1 上架，0 下架", example = "1")
             @RequestParam(value = "status", required = false) Integer status) {
-        return productService.listActive(categoryId, status);
+        return ApiResult.ok(productService.listActive(categoryId, status));
     }
 
     /**
@@ -81,19 +84,19 @@ public class ProductController {
      * GET /api/products/get?id=1
      *
      * @param id 查询参数里的商品 id
-     * @return 未删除的完整商品
+     * @return 统一返回体，data 为未删除的完整商品
      */
-    @Operation(summary = "商品详情", description = "按查询参数 id 取一条未删除商品。id 缺失或不是数字时返回 400；不存在或已删除时返回 404。")
+    @Operation(summary = "商品详情", description = "按查询参数 id 取一条未删除商品。成功时 data 为商品对象。id 缺失或不是数字时返回 400；不存在或已删除时返回 404。失败时 data 为 null。")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "查到商品", content = @Content(schema = @Schema(implementation = Product.class))),
-            @ApiResponse(responseCode = "400", description = "缺少 id，或 id 不是数字"),
+            @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为商品", content = @Content(schema = @Schema(implementation = ApiResult.class))),
+            @ApiResponse(responseCode = "400", description = "缺少 id，或 id 不是数字", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
             @ApiResponse(responseCode = "404", description = "商品不存在或已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
     })
     @GetMapping("/get")
-    public Product get(
+    public ApiResult<Product> get(
             @Parameter(description = "商品 id", required = true, example = "1")
             @RequestParam("id") Long id) {
-        return productService.getActiveById(id);
+        return ApiResult.ok(productService.getActiveById(id));
     }
 
     /**
@@ -101,20 +104,20 @@ public class ProductController {
      * POST /api/products/create
      * <p>
      * 字段校验失败返回 400。
-     * categoryId 对应的分类不存在或已软删时返回 404，错误体和分类接口相同。
+     * categoryId 对应的分类不存在或已删除时返回 404，错误体和分类接口相同，都是统一返回体。
      *
      * @param request 请求体
-     * @return 新建后的商品，含 id
+     * @return 统一返回体，data 为新建后的商品，含 id
      */
-    @Operation(summary = "新增商品", description = "提交 categoryId、name、price、stock、status。status 不传时默认 1。成功返回带 id 的完整商品。")
+    @Operation(summary = "新增商品", description = "提交 categoryId、name、price、stock、status。status 不传时默认 1。成功 code=200，data 为带 id 的完整商品。")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "新增成功", content = @Content(schema = @Schema(implementation = Product.class))),
-            @ApiResponse(responseCode = "400", description = "字段校验失败，例如商品名为空、价格小于 0、状态不是 0 或 1"),
+            @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为新建商品", content = @Content(schema = @Schema(implementation = ApiResult.class))),
+            @ApiResponse(responseCode = "400", description = "字段校验失败，例如商品名为空、价格小于 0、状态不是 0 或 1", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
             @ApiResponse(responseCode = "404", description = "分类不存在或已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
     })
     @PostMapping("/create")
-    public Product create(@Valid @RequestBody ProductCreateRequest request) {
-        return productService.create(request);
+    public ApiResult<Product> create(@Valid @RequestBody ProductCreateRequest request) {
+        return ApiResult.ok(productService.create(request));
     }
 
     /**
@@ -123,21 +126,21 @@ public class ProductController {
      * Body：{"id":1,"categoryId":3,"name":"无线鼠标","price":89.00,"stock":8,"status":1}
      * <p>
      * 字段校验失败返回 400。
-     * 商品 id 不存在或已软删返回 404。
-     * 分类不存在或已软删也返回 404。
+     * 商品 id 不存在或已删除返回 404。
+     * 分类不存在或已删除也返回 404。
      *
      * @param request 请求体
-     * @return 更新后的完整商品
+     * @return 统一返回体，data 为更新后的完整商品
      */
-    @Operation(summary = "修改商品", description = "用 POST 提交，不用 PUT。校验与新增相同。商品或分类不存在、已删除时返回 404。成功返回更新后的完整商品。")
+    @Operation(summary = "修改商品", description = "用 POST 提交，不用 PUT。校验与新增相同。成功时 data 为更新后的完整商品。商品或分类不存在、已删除时返回 404。")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "修改成功", content = @Content(schema = @Schema(implementation = Product.class))),
-            @ApiResponse(responseCode = "400", description = "字段校验失败"),
+            @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为更新后的商品", content = @Content(schema = @Schema(implementation = ApiResult.class))),
+            @ApiResponse(responseCode = "400", description = "字段校验失败", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
             @ApiResponse(responseCode = "404", description = "商品或分类不存在、已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
     })
     @PostMapping("/update")
-    public Product update(@Valid @RequestBody ProductUpdateRequest request) {
-        return productService.update(request);
+    public ApiResult<Product> update(@Valid @RequestBody ProductUpdateRequest request) {
+        return ApiResult.ok(productService.update(request));
     }
 
     /**
@@ -147,25 +150,25 @@ public class ProductController {
      * <p>
      * id 为空返回 400。
      * 商品不存在或已删除返回 404。
-     * 成功返回 { id, message }，message 为「商品已删除」。
+     * 成功时外层 message 为「商品已删除」，data 里仍有 id 和 message。
      *
      * @param request 请求体，包含 id
-     * @return 含被删 id 和成功说明
+     * @return 统一返回体
      */
-    @Operation(summary = "删除商品", description = "用 POST 提交，不用 DELETE 方法。请求体只需要 id。成功返回「商品已删除」。id 不存在或已经删除时返回 404。")
+    @Operation(summary = "删除商品", description = "用 POST 提交，不用 DELETE 方法。请求体只需要 id。成功 code=200，message 为「商品已删除」，data 里有被删 id。id 不存在或已经删除时返回 404。")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "删除成功", content = @Content(schema = @Schema(implementation = ProductDeleteResult.class))),
-            @ApiResponse(responseCode = "400", description = "id 为空"),
+            @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为删除结果", content = @Content(schema = @Schema(implementation = ApiResult.class))),
+            @ApiResponse(responseCode = "400", description = "id 为空", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
             @ApiResponse(responseCode = "404", description = "商品不存在或已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
     })
     @PostMapping("/delete")
-    public ProductDeleteResult delete(@Valid @RequestBody ProductDeleteRequest request) {
+    public ApiResult<ProductDeleteResult> delete(@Valid @RequestBody ProductDeleteRequest request) {
         Long deletedId = productService.delete(request.getId());
 
         ProductDeleteResult body = new ProductDeleteResult();
         body.setId(deletedId);
         // 给页面和文档看的成功说明，只写「删除」。
         body.setMessage("商品已删除");
-        return body;
+        return ApiResult.ok(body.getMessage(), body);
     }
 }

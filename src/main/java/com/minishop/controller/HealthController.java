@@ -1,7 +1,11 @@
 package com.minishop.controller;
 
+import com.minishop.dto.ApiResult;
 import com.minishop.dto.HealthResult;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -11,25 +15,30 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>
  * 它不是商品/分类业务，只用来确认「进程起来了、HTTP 能通」。
  * 课程要求这一步就能访问 GET /health，并返回简单 JSON。
+ * 成功响应和其他业务接口一样，包进 { code, message, data }。
+ * data 里仍是原来的 HealthResult，页面或调用方继续读 status、app、message。
  * <p>
  * @Tag 把这个接口归到文档左侧的「健康检查」分组。
  */
 @RestController
-@Tag(name = "健康检查", description = "确认应用进程已经启动")
+@Tag(name = "健康检查", description = "确认应用进程已经启动。成功响应为统一返回体。")
 public class HealthController {
 
     /**
      * 健康检查。
      * <p>
      * 浏览器访问：http://localhost:8080/health
+     * 成功时 HTTP 200，JSON 为：
+     * {"code":200,"message":"成功","data":{"status":"UP","app":"mini-shop","message":"..."}}
      * <p>
-     * @Operation 告诉文档：这个接口叫什么、做什么。不改变路径和返回字段。
+     * @Operation 告诉文档：这个接口叫什么、做什么。
      *
-     * @return 健康检查 JSON，字段为 status、app、message
+     * @return 统一返回体，data 为健康检查对象
      */
-    @Operation(summary = "健康检查", description = "返回进程是否存活。不探测 MySQL / Redis。分类数据请看 GET /api/categories/list。")
+    @Operation(summary = "健康检查", description = "返回统一结构。成功 code=200，data 里是原来的 status / app / message。不探测 MySQL / Redis。")
+    @ApiResponse(responseCode = "200", description = "统一成功返回体", content = @Content(schema = @Schema(implementation = ApiResult.class)))
     @GetMapping("/health")
-    public HealthResult health() {
+    public ApiResult<HealthResult> health() {
         HealthResult body = new HealthResult();
         // 进程级存活标记。数据库是否查得到分类，请另外访问 GET /api/categories/list。
         body.setStatus("UP");
@@ -37,6 +46,7 @@ public class HealthController {
         body.setApp("mini-shop");
         // 中文说明：应用已启动，分类列表走 /api/categories/list。
         body.setMessage("miniShop 已启动，分类列表见 GET /api/categories/list");
-        return body;
+        // 原来的健康检查对象放进 data，外层用统一字段。
+        return ApiResult.ok(body);
     }
 }

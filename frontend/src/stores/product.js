@@ -1,6 +1,8 @@
 /**
  * 商品页的 Pinia 仓库。
  * 分类下拉、商品列表、筛选、提交状态和错误信息放这里。
+ * axios 拦截器已经按统一返回体取出 data，这里拿到的仍是商品数组或商品对象。
+ * 失败时拦截器会抛出带 message 的错误，页面直接显示这句说明。
  */
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'

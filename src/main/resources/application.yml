@@ -28,6 +28,9 @@ server:
   #   POST http://localhost:8080/api/products/update
   #        JSON：{"id":1,"categoryId":3,"name":"无线鼠标","price":89.00,"stock":8,"status":1}
   #   POST http://localhost:8080/api/products/delete  JSON：{"id":1}
+  # 业务接口成功和失败都返回 { "code": 200, "message": "...", "data": ... }。
+  # 成功 code 固定 200。失败 code 与 HTTP 状态对应，data 为 null。
+  # /doc.html、/v3/api-docs、/swagger-ui 不包装，文档页仍返回原来的内容。
   port: 8080
 
 # spring：框架本身的配置都放在这一层下面。

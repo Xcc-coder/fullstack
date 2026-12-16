@@ -6,8 +6,8 @@ import lombok.Data;
 /**
  * 软删除成功后的返回对象。
  * <p>
- * 字段和原先 Map 返回的 JSON 完全一致：id、message。
- * 改成这个类，只是为了让文档能显示字段说明，不改变接口行为。
+ * 字段仍是 id、message。
+ * 统一返回体启用后，这个对象放在 data 里。外层 message 也会写成「分类已删除」。
  */
 @Data
 @Schema(description = "分类删除结果")

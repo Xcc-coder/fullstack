@@ -31,6 +31,8 @@ public class OpenApiConfig {
                         .version("0.0.1")
                         // 说明当前约定：查询 GET，提交 POST，不用 PUT / DELETE。
                         .description("简易商城后端。查询用 GET，提交用 POST，不用 PUT / DELETE。"
-                                + "当前包含健康检查、分类 list / get / create / update / delete，以及商品 list / get / create / update / delete。"));
+                                + "业务接口统一返回 { code, message, data }：成功 code=200，失败用 400 / 404 等，data 放原来的业务对象，没有数据时为 null。"
+                                + "当前包含健康检查、分类 list / get / create / update / delete，以及商品 list / get / create / update / delete。"
+                                + "文档页 /doc.html 和 /v3/api-docs 不走这套包装。"));
     }
 }

@@ -1,81 +1,73 @@
 package com.minishop.exception;
 
+import com.minishop.dto.ApiResult;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * 把业务异常转成明确的 HTTP 错误响应。
+ * 把业务异常转成统一返回体。
  * <p>
  * @RestControllerAdvice 会拦截所有 @RestController 抛出的异常。
- * 没有它的话，CategoryNotFoundException 会变成默认的 500，调用方看不出是「没找到」。
+ * 没有它的话，找不到分类会变成默认的 500，页面也看不到中文 message。
+ * <p>
+ * 现在失败响应也走 { code, message, data }：
+ * HTTP 状态仍是 400 / 404 / 500，JSON 里的 code 和 HTTP 状态对应，data 为 null。
+ * 这样前端拦截器只要看 code，不必再解析 Spring 默认的 error、path、timestamp。
  * <p>
  * 按 id 查询、修改、删除分类时找不到分类，都会抛 CategoryNotFoundException，这里统一转成 404。
- * 新增、修改商品时，如果 categoryId 对应的分类不存在或已软删，走 CategoryNotFoundException，HTTP 404。
+ * 新增、修改商品时，如果 categoryId 对应的分类不存在或已删除，走 CategoryNotFoundException，HTTP 404。
  * 查询、修改、删除商品时，如果商品 id 不存在或已删除，走 ProductNotFoundException，HTTP 404。
- * 为什么用 404：请求字段本身合法，只是找不到目标记录，和分类详情找不到保持一致。
- * 字段校验失败、JSON 读不进去时，这里统一返回 400，JSON 里带中文 message，方便页面直接显示。
+ * 字段校验失败、缺参数、类型不对、JSON 读不进去时，这里统一返回 400。
  */
-@RestControllerAdvice
+// 只处理本项目业务 Controller。Knife4j / springdoc 的文档接口不走这里，避免文档页被统一返回体包住。
+@RestControllerAdvice(basePackages = "com.minishop.controller")
 public class ApiExceptionAdvice {
 
     /**
      * 分类找不到时返回 404。
-     * <p>
-     * @ResponseStatus 决定 HTTP 状态码是 404，不是 200。
-     * 返回的 Map 会被写成 JSON，例如：
-     * {"status":404,"message":"分类不存在或已删除，id=99"}
+     * JSON 例如：{"code":404,"message":"分类不存在或已删除，id=99","data":null}
      *
      * @param ex Service 抛出的未找到异常
-     * @return 给调用方看的错误 JSON
+     * @return 统一失败结果
      */
     @ExceptionHandler(CategoryNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
-    public Map<String, Object> handleCategoryNotFound(CategoryNotFoundException ex) {
-        // LinkedHashMap 保持字段顺序，方便对照。
-        Map<String, Object> body = new LinkedHashMap<>();
-        // 业务上也写一份 404，避免只看 JSON、不看 HTTP 状态码时漏掉。
-        body.put("status", 404);
-        // 异常消息里已经包含 id，这里原样返回。
-        body.put("message", ex.getMessage());
-        return body;
+    public ApiResult<Void> handleCategoryNotFound(CategoryNotFoundException ex) {
+        return ApiResult.fail(404, ex.getMessage());
     }
 
     /**
      * 商品找不到时返回 404。
-     * 返回 JSON 例如：{"status":404,"message":"商品不存在或已删除，id=9"}
+     * JSON 例如：{"code":404,"message":"商品不存在或已删除，id=9","data":null}
      *
      * @param ex Service 抛出的商品未找到异常
-     * @return 给调用方看的错误 JSON
+     * @return 统一失败结果
      */
     @ExceptionHandler(ProductNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
-    public Map<String, Object> handleProductNotFound(ProductNotFoundException ex) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("status", 404);
-        body.put("message", ex.getMessage());
-        return body;
+    public ApiResult<Void> handleProductNotFound(ProductNotFoundException ex) {
+        return ApiResult.fail(404, ex.getMessage());
     }
 
     /**
      * 请求体字段校验失败时返回 400。
      * 例如商品名为空、价格小于 0、库存小于 0、状态不是 0 或 1。
-     * 返回 JSON 例如：{"status":400,"message":"商品名不能为空"}
      *
      * @param ex Controller 上 @Valid 触发的校验异常
-     * @return 给调用方看的错误 JSON
+     * @return 统一失败结果
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Map<String, Object> handleValidation(MethodArgumentNotValidException ex) {
+    public ApiResult<Void> handleValidation(MethodArgumentNotValidException ex) {
         // 把每个字段上的中文校验说明拼起来。页面直接显示这一句即可。
         String message = ex.getBindingResult().getFieldErrors().stream()
                 .map(FieldError::getDefaultMessage)
@@ -85,10 +77,7 @@ public class ApiExceptionAdvice {
         if (message.isBlank()) {
             message = "请求参数不正确";
         }
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("status", 400);
-        body.put("message", message);
-        return body;
+        return ApiResult.fail(400, message);
     }
 
     /**
@@ -96,14 +85,55 @@ public class ApiExceptionAdvice {
      * 例如价格写成了文字，或者请求体根本不是合法 JSON。
      *
      * @param ex Spring 解析请求体失败时抛出的异常
-     * @return 给调用方看的错误 JSON
+     * @return 统一失败结果
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Map<String, Object> handleUnreadable(HttpMessageNotReadableException ex) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("status", 400);
-        body.put("message", "请求体格式不正确");
-        return body;
+    public ApiResult<Void> handleUnreadable(HttpMessageNotReadableException ex) {
+        return ApiResult.fail(400, "请求体格式不正确");
+    }
+
+    /**
+     * 缺少必填查询参数时返回 400。
+     * 例如 GET /api/products/get 没带 id。
+     * 如果这里不接，Spring 会返回默认错误体，页面就对不上统一结构。
+     *
+     * @param ex 缺少请求参数
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResult<Void> handleMissingParam(MissingServletRequestParameterException ex) {
+        String name = ex.getParameterName();
+        String message = (name == null || name.isBlank()) ? "缺少必要参数" : ("缺少必要参数：" + name);
+        return ApiResult.fail(400, message);
+    }
+
+    /**
+     * 查询参数类型不对时返回 400。
+     * 例如 id 写成了文字。
+     *
+     * @param ex 参数类型转换失败
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResult<Void> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        String name = ex.getName();
+        String message = (name == null || name.isBlank()) ? "参数类型不正确" : (name + " 必须是数字");
+        return ApiResult.fail(400, message);
+    }
+
+    /**
+     * 其它未单独处理的异常也包成统一结构，避免再漏出 Spring 默认错误体。
+     * 给用户看的说明用固定中文，不把内部堆栈写进 message。
+     *
+     * @param ex 未预期异常
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(Exception.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public ApiResult<Void> handleUnknown(Exception ex) {
+        return ApiResult.fail(500, "服务器内部错误");
     }
 }

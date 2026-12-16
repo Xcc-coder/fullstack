@@ -1,6 +1,8 @@
 /**
  * 商品接口。baseURL 已经是 /api。
  * 当前封装列表、详情、新增、修改、删除。
+ * 后端返回 { code, message, data }。拦截器在 code=200 时把 data 交给调用方。
+ * 所以 listProducts 拿到的仍是商品数组，get / create / update 拿到的仍是商品对象。
  *
  * GET  /api/products/list
  * GET  /api/products/list?categoryId=

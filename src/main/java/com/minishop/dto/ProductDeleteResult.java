@@ -7,7 +7,7 @@ import lombok.Data;
  * 删除商品成功后的返回对象。
  * <p>
  * 字段和分类删除接口保持一致：id、message。
- * message 给页面直接显示，文字用「删除」，不要写实现细节。
+ * 统一返回体启用后，这个对象放在 data 里。外层 message 也会写成「商品已删除」。
  */
 @Data
 @Schema(description = "商品删除结果")

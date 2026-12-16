@@ -35,6 +35,7 @@ axios 的 `baseURL` 是相对路径 `/api`。
 `vite.config.js` 把 `/api` 转到 `http://localhost:8080`。
 因此页面请求 `/api/categories/list`、`/api/products/list`、`/api/products/get`、`/api/products/create`、`/api/products/update`、`/api/products/delete` 时，实际打到后端 8080。
 分类接口：GET list/get，POST create/update/delete。商品目前有 GET /api/products/list、GET /api/products/get、POST /api/products/create、POST /api/products/update、POST /api/products/delete。前端不再调用 PUT、DELETE。
+业务接口统一返回 `{ code, message, data }`。成功 `code=200`。axios 拦截器在成功时把 `data` 交给页面，失败时抛出 `message`。
 改完后端后，需要在 IDEA 里重启 MiniShopApplication，再刷新前端页面。
 
 ## 编译校验

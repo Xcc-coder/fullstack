@@ -1,6 +1,8 @@
 /**
  * 分类调试页的 Pinia 仓库。
  * 列表、当前选中项、加载和错误状态放这里，页面组件只负责展示和点击。
+ * axios 拦截器已经按统一返回体取出 data，这里拿到的仍是分类数组或分类对象。
+ * 失败时拦截器会抛出带 message 的错误，页面直接显示这句说明。
  */
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
