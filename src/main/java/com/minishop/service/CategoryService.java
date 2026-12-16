@@ -2,7 +2,9 @@ package com.minishop.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.minishop.dto.CategoryCreateRequest;
+import com.minishop.dto.CategoryUpdateRequest;
 import com.minishop.entity.Category;
+import com.minishop.exception.CategoryNotFoundException;
 import com.minishop.mapper.CategoryMapper;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -13,8 +15,8 @@ import java.util.List;
  * 分类业务层。
  * <p>
  * Controller 不直接操作 Mapper，而是先调用 Service。
- * 当前有两件事：查出未删除分类列表，以及新增一条分类。
- * 修改、删除、商品相关规则这一步都不写。
+ * 当前有三件事：查出未删除分类列表、新增一条分类、按 id 修改未删除分类的名称。
+ * 删除、商品相关规则这一步都不写。
  * <p>
  * @Service 表示这是业务组件，Spring 启动时会创建它，并注入里面的 CategoryMapper。
  */
@@ -78,5 +80,45 @@ public class CategoryService {
         // 因为这两个时间是数据库 DEFAULT CURRENT_TIMESTAMP 生成的。
         // selectById 会把整行读回来，返回结果就能带上时间和 deleted。
         return categoryMapper.selectById(category.getId());
+    }
+
+    /**
+     * 按 id 修改未删除分类的名称，并返回更新后的完整记录。
+     * <p>
+     * 找不到、或已经逻辑删除时，抛出 CategoryNotFoundException，由全局处理转成 404。
+     * 不能在更新 0 行之后还返回成功。
+     *
+     * @param id      路径里的分类 id
+     * @param request 已经通过校验的请求体，里面至少有 name
+     * @return 更新后的分类，含最新的 updatedAt
+     */
+    public Category update(Long id, CategoryUpdateRequest request) {
+        // 先确认目标存在且未删除。
+        // 实体上有 @TableLogic，selectById 会自动加上 deleted = 0。
+        // 所以：id 不存在，或 deleted 已经是 1，这里都会得到 null。
+        Category existing = categoryMapper.selectById(id);
+        if (existing == null) {
+            throw new CategoryNotFoundException(id);
+        }
+
+        // trim 后再写入，规则和新增保持一致。
+        String name = request.getName().trim();
+
+        // 只准备要改的字段。MyBatis Plus 默认策略是：实体里为 null 的字段不写进 UPDATE。
+        // 所以这里只 set id 和 name，不会把 createdAt、deleted 改成空。
+        Category toUpdate = new Category();
+        toUpdate.setId(id);
+        toUpdate.setName(name);
+
+        // updateById 执行 UPDATE category SET name = ? WHERE id = ? AND deleted = 0
+        // 返回值是影响行数。正常情况是 1；如果并发期间这条被删了，可能是 0。
+        int rows = categoryMapper.updateById(toUpdate);
+        if (rows == 0) {
+            // 更新没有落到任何未删除行，同样按「找不到」处理，不要静默成功。
+            throw new CategoryNotFoundException(id);
+        }
+
+        // 再查一次，把表上 ON UPDATE CURRENT_TIMESTAMP 刷新后的 updatedAt 读回来。
+        return categoryMapper.selectById(id);
     }
 }
