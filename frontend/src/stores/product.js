@@ -1,7 +1,8 @@
 /**
  * 商品页的 Pinia 仓库。
  * 分类下拉、商品列表、筛选、提交状态和错误信息放这里。
- * axios 拦截器已经按统一返回体取出 data，这里拿到的仍是商品数组或商品对象。
+ * axios 拦截器已经按统一返回体取出 data。
+ * 商品列表的 data 是 { records, total, page, size }，这里把 records 放进 products。
  * 失败时拦截器会抛出带 message 的错误，页面直接显示这句说明。
  */
 import { defineStore } from 'pinia'
@@ -15,12 +16,17 @@ export const useProductStore = defineStore('product', () => {
   const categoriesLoading = ref(false)
   const categoriesError = ref('')
 
-  // 当前列表。筛选变化后重新请求。
+  // 当前页商品。筛选或翻页后重新请求。
   const products = ref([])
   const listLoading = ref(false)
   const listError = ref('')
   // 空字符串表示不按分类筛选。
   const filterCategoryId = ref('')
+  // 页码从 1 开始。每页默认 10 条，和后端默认值一致。
+  const page = ref(1)
+  const size = ref(10)
+  // 符合当前筛选条件的总条数，不是当前页条数。
+  const total = ref(0)
 
   const saving = ref(false)
   const created = ref(null)
@@ -37,6 +43,15 @@ export const useProductStore = defineStore('product', () => {
   const lastSuccess = ref('')
 
   const isEmpty = computed(() => !listLoading.value && !listError.value && products.value.length === 0)
+  // 总页数。没有数据时仍显示第 1 页，避免出现第 0 页。
+  const pageCount = computed(() => {
+    if (!total.value || !size.value) {
+      return 1
+    }
+    return Math.max(1, Math.ceil(total.value / size.value))
+  })
+  const hasPrev = computed(() => page.value > 1)
+  const hasNext = computed(() => page.value < pageCount.value)
 
   function clearFeedback() {
     lastError.value = ''
@@ -97,20 +112,65 @@ export const useProductStore = defineStore('product', () => {
     }
   }
 
-  /** 按当前筛选条件拉取商品列表。 */
+  /**
+   * 按当前筛选和页码拉取商品列表。
+   * 拦截器已经返回 data，所以这里读 data.records。
+   * 当前页没有数据、并且不是第 1 页时，回到上一页再查，直到有数据或回到第 1 页。
+   */
   async function loadList() {
     listLoading.value = true
     listError.value = ''
     try {
-      const data = await listProducts(filterCategoryId.value)
-      products.value = Array.isArray(data) ? data : []
+      while (true) {
+        const data = await listProducts(filterCategoryId.value, page.value, size.value)
+        const records = data && Array.isArray(data.records) ? data.records : []
+        total.value = data && data.total != null ? Number(data.total) : 0
+        if (data && data.page != null) {
+          page.value = Number(data.page)
+        }
+        if (data && data.size != null) {
+          size.value = Number(data.size)
+        }
+        products.value = records
+        // 删除或筛选后，当前页可能已经空了。空了就回到上一页。
+        if (records.length === 0 && page.value > 1) {
+          page.value -= 1
+          continue
+        }
+        break
+      }
     } catch (error) {
       products.value = []
+      total.value = 0
       listError.value = error.message || '商品列表加载失败'
       captureError(error)
     } finally {
       listLoading.value = false
     }
+  }
+
+  /** 上一页。已经在第 1 页时不再请求。 */
+  async function prevPage() {
+    if (!hasPrev.value || listLoading.value) {
+      return
+    }
+    page.value -= 1
+    await loadList()
+  }
+
+  /** 下一页。已经在最后一页时不再请求。 */
+  async function nextPage() {
+    if (!hasNext.value || listLoading.value) {
+      return
+    }
+    page.value += 1
+    await loadList()
+  }
+
+  /** 筛选变化后从第 1 页重新查。 */
+  async function reloadFromFirstPage() {
+    page.value = 1
+    await loadList()
   }
 
   /**
@@ -213,6 +273,12 @@ export const useProductStore = defineStore('product', () => {
     listLoading,
     listError,
     filterCategoryId,
+    page,
+    size,
+    total,
+    pageCount,
+    hasPrev,
+    hasNext,
     saving,
     created,
     editing,
@@ -227,6 +293,9 @@ export const useProductStore = defineStore('product', () => {
     categoryName,
     loadCategories,
     loadList,
+    prevPage,
+    nextPage,
+    reloadFromFirstPage,
     loadDetail,
     create,
     startEdit,

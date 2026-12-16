@@ -1,8 +1,8 @@
 <script setup>
-// 商品页：列表 + 详情 + 新增 + 修改 + 删除。
+// 商品页：分页列表 + 详情 + 新增 + 修改 + 删除。
 // 调用 GET /api/products/list、GET /api/products/get、GET /api/categories/list、
 // POST /api/products/create、POST /api/products/update、POST /api/products/delete。
-// 不做分页。
+// 列表按页显示。分类下拉仍用全量分类列表。
 import { onMounted, reactive, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProductStore } from '../stores/product.js'
@@ -16,6 +16,12 @@ const {
   listLoading,
   listError,
   filterCategoryId,
+  page,
+  size,
+  total,
+  pageCount,
+  hasPrev,
+  hasNext,
   saving,
   created,
   editing,
@@ -120,9 +126,9 @@ async function onSubmit() {
   }
 }
 
-// 筛选变化后重新拉列表。空值表示不过滤。
+// 筛选变化后从第 1 页重新拉列表。空值表示不过滤。
 watch(filterCategoryId, () => {
-  store.loadList()
+  store.reloadFromFirstPage()
 })
 
 onMounted(async () => {
@@ -235,6 +241,33 @@ onMounted(async () => {
               </div>
             </li>
           </ul>
+
+          <!-- 翻页条单独一行，按钮之间留空，避免挤在一起。 -->
+          <div
+            v-if="!listLoading && !listError"
+            class="mt-5 flex flex-wrap items-center justify-between gap-3"
+          >
+            <p class="m-0 text-[14px] text-mute">共 {{ total }} 条，每页 {{ size }} 条</p>
+            <div class="flex flex-wrap items-center gap-3">
+              <button
+                class="h-10 min-w-[88px] cursor-pointer rounded-full border-0 bg-[#e8e8ed] px-5 text-[14px] text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                type="button"
+                :disabled="!hasPrev || listLoading"
+                @click="store.prevPage()"
+              >
+                上一页
+              </button>
+              <span class="min-w-[88px] text-center text-[14px] text-ink">第 {{ page }} / {{ pageCount }} 页</span>
+              <button
+                class="h-10 min-w-[88px] cursor-pointer rounded-full border-0 bg-[#e8e8ed] px-5 text-[14px] text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                type="button"
+                :disabled="!hasNext || listLoading"
+                @click="store.nextPage()"
+              >
+                下一页
+              </button>
+            </div>
+          </div>
         </section>
 
         <aside class="flex min-w-0 flex-col gap-6">

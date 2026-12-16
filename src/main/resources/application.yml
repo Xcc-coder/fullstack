@@ -21,8 +21,9 @@ server:
   #   POST http://localhost:8080/api/categories/update  JSON：{"id":3,"name":"家居生活"}
   #   POST http://localhost:8080/api/categories/delete  JSON：{"id":3}
   #   GET  http://localhost:8080/api/products/list
+  #   GET  http://localhost:8080/api/products/list?page=1&size=10
   #   GET  http://localhost:8080/api/products/get?id=1
-  #   GET  http://localhost:8080/api/products/list?categoryId=3&status=1
+  #   GET  http://localhost:8080/api/products/list?categoryId=3&status=1&page=1&size=10
   #   POST http://localhost:8080/api/products/create
   #        JSON：{"categoryId":3,"name":"无线鼠标","price":99.00,"stock":10,"status":1}
   #   POST http://localhost:8080/api/products/update

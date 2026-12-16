@@ -43,8 +43,8 @@
 
     <!-- name / description 只是给人看的项目说明，不影响编译。 -->
     <name>mini-shop</name>
-    <!-- 已接 MySQL。分类和商品接口齐全；业务响应统一为 code / message / data。登录仍未做。 -->
-    <description>简易商城后端：分类和商品接口，统一返回体 code / message / data</description>
+    <!-- 已接 MySQL。分类和商品接口齐全；商品列表分页；业务响应统一为 code / message / data。登录仍未做。 -->
+    <description>简易商城后端：分类和商品接口，商品列表分页，统一返回体 code / message / data</description>
 
     <!--
       properties：集中放版本和编码。
@@ -123,6 +123,17 @@
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+            <version>${mybatis-plus.version}</version>
+        </dependency>
+
+        <!--
+          MyBatis Plus 3.5.9 之后，分页插件拆到了 jsqlparser 模块。
+          不单独引入的话，PaginationInnerInterceptor 在编译或运行时会找不到。
+          商品列表分页要用它改写 SQL，加上 LIMIT。分类列表仍查全量，不走分页。
+        -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-jsqlparser</artifactId>
             <version>${mybatis-plus.version}</version>
         </dependency>
 

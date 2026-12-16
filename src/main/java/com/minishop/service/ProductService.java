@@ -1,7 +1,9 @@
 package com.minishop.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.minishop.dto.ProductCreateRequest;
+import com.minishop.dto.ProductPageResult;
 import com.minishop.dto.ProductUpdateRequest;
 import com.minishop.entity.Category;
 import com.minishop.entity.Product;
@@ -17,8 +19,9 @@ import java.util.List;
 /**
  * 商品业务层。
  * <p>
- * 当前有五件事：查出未删除商品列表、按 id 查一条、新增、修改、按 id 删除。
- * 分页以后再写。删除时内部仍把 deleted 改成 1，列表和详情只查未删除行。
+ * 当前有五件事：分页查出未删除商品列表、按 id 查一条、新增、修改、按 id 删除。
+ * 删除时内部仍把 deleted 改成 1，列表和详情只查未删除行。
+ * 分类列表仍是全量；只有商品列表分页。
  * Controller 不直接操作 Mapper，分类是否可用也在这里判断。
  */
 @Service
@@ -38,19 +41,29 @@ public class ProductService {
     private CategoryMapper categoryMapper;
 
     /**
-     * 查询未删除商品列表。
+     * 分页查询未删除商品列表。
      * <p>
-     * 只返回 deleted = 0 的行。没有查询参数时返回全部未删除商品。
+     * 只返回 deleted = 0 的行。
      * categoryId 有值时，只返回该分类下的商品。
      * status 有值时，只返回该上架状态的商品：1 上架，0 下架。
-     * 两个参数都传时，条件同时生效。
-     * 这一步不分页，一次返回全部符合条件的行。
+     * 两个筛选都传时，条件同时生效。
+     * <p>
+     * 分页约定：
+     * <ul>
+     *   <li>page：页码，从 1 开始。Controller 默认 1。</li>
+     *   <li>size：每页条数。Controller 默认 10，最大 50。</li>
+     *   <li>total：符合筛选条件的总条数，由分页插件另查一次 COUNT。</li>
+     *   <li>records：当前页商品。没有数据时是空列表。</li>
+     * </ul>
+     * MyBatis Plus 的 Page 页码也是从 1 开始，和接口约定一致。
      *
      * @param categoryId 可选。按分类筛选；不传则不按分类过滤
      * @param status     可选。按上下架筛选；不传则不按状态过滤
-     * @return 未删除商品，按 id 从小到大排列；没有数据时返回空列表
+     * @param page       页码，从 1 开始
+     * @param size       每页条数
+     * @return 分页结果，含 records / total / page / size
      */
-    public List<Product> listActive(Long categoryId, Integer status) {
+    public ProductPageResult listActive(Long categoryId, Integer status, long page, long size) {
         LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<>();
         // 明确只查正常商品。实体上有 @TableLogic，这里再写一次，读代码时能直接看到过滤条件。
         wrapper.eq(Product::getDeleted, 0);
@@ -59,7 +72,21 @@ public class ProductService {
         // status 没传就不加这个条件。传了才区分上架 / 下架。
         wrapper.eq(status != null, Product::getStatus, status);
         wrapper.orderByAsc(Product::getId);
-        return productMapper.selectList(wrapper);
+
+        // Page 的第一个参数是页码，第二个参数是每页条数。
+        // selectPage 会走分页插件：先查当前页 records，再查 total。
+        Page<Product> mpPage = new Page<>(page, size);
+        productMapper.selectPage(mpPage, wrapper);
+
+        ProductPageResult result = new ProductPageResult();
+        // records：当前页数据。插件查不到时给空列表，避免前端读到 null。
+        result.setRecords(mpPage.getRecords() == null ? List.of() : mpPage.getRecords());
+        // total：符合条件的总条数，不是当前页条数。
+        result.setTotal(mpPage.getTotal());
+        // page / size 把本次实际使用的页码和每页条数回给前端。
+        result.setPage(mpPage.getCurrent());
+        result.setSize(mpPage.getSize());
+        return result;
     }
 
     /**

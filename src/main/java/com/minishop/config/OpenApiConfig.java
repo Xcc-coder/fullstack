@@ -33,6 +33,7 @@ public class OpenApiConfig {
                         .description("简易商城后端。查询用 GET，提交用 POST，不用 PUT / DELETE。"
                                 + "业务接口统一返回 { code, message, data }：成功 code=200，失败用 400 / 404 等，data 放原来的业务对象，没有数据时为 null。"
                                 + "当前包含健康检查、分类 list / get / create / update / delete，以及商品 list / get / create / update / delete。"
+                                + "商品列表分页：page 从 1 开始，size 默认 10，最大 50；data 为 records / total / page / size。分类列表仍返回全量。"
                                 + "文档页 /doc.html 和 /v3/api-docs 不走这套包装。"));
     }
 }

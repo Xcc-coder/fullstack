@@ -2,10 +2,11 @@
  * 商品接口。baseURL 已经是 /api。
  * 当前封装列表、详情、新增、修改、删除。
  * 后端返回 { code, message, data }。拦截器在 code=200 时把 data 交给调用方。
- * 所以 listProducts 拿到的仍是商品数组，get / create / update 拿到的仍是商品对象。
+ * 所以 get / create / update 拿到的仍是商品对象。
+ * 商品列表的 data 是 { records, total, page, size }，页面读 data.records。
  *
- * GET  /api/products/list
- * GET  /api/products/list?categoryId=
+ * GET  /api/products/list?page=1&size=10
+ * GET  /api/products/list?categoryId=&page=&size=
  * GET  /api/products/get?id=
  * POST /api/products/create
  * POST /api/products/update
@@ -16,13 +17,20 @@
 import http from './http.js'
 
 /**
- * 查询未删除商品列表。
- * categoryId 为空时不带这个参数，后端会返回全部未删除商品。
+ * 分页查询未删除商品列表。
+ * categoryId 为空时不带这个参数。
+ * page 从 1 开始；size 默认 10。
+ * 拦截器取出 data 后，返回值是 { records, total, page, size }。
  *
  * @param {string|number|null|undefined} categoryId 可选分类筛选
+ * @param {number} page 页码，从 1 开始
+ * @param {number} size 每页条数
  */
-export function listProducts(categoryId) {
-  const params = {}
+export function listProducts(categoryId, page, size) {
+  const params = {
+    page,
+    size,
+  }
   if (categoryId !== '' && categoryId != null) {
     params.categoryId = categoryId
   }

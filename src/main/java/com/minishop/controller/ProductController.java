@@ -5,9 +5,12 @@ import com.minishop.dto.ApiResult;
 import com.minishop.dto.ProductCreateRequest;
 import com.minishop.dto.ProductDeleteRequest;
 import com.minishop.dto.ProductDeleteResult;
+import com.minishop.dto.ProductPageResult;
 import com.minishop.dto.ProductUpdateRequest;
 import com.minishop.entity.Product;
 import com.minishop.service.ProductService;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -22,9 +25,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 /**
  * 商品接口。
@@ -39,12 +41,15 @@ import java.util.List;
  *   <li>POST /api/products/update</li>
  *   <li>POST /api/products/delete</li>
  * </ul>
- * 分页以后再补。业务规则不变，只是 JSON 外壳换成统一返回体。
+ * 商品列表分页：page 从 1 开始，size 默认 10，最大 50。
+ * 列表的 data 是 { records, total, page, size }，不再直接返回数组。
  * <p>
  * @Tag 把这些接口归到文档左侧的「商品」分组。
+ * @Validated 让方法参数上的 @Min、@Max 生效。
  */
+@Validated
 @RestController
-@Tag(name = "商品", description = "商品列表、详情、新增、修改、删除。查询 GET，提交 POST。成功响应为统一返回体。")
+@Tag(name = "商品", description = "商品列表、详情、新增、修改、删除。查询 GET，提交 POST。列表分页，成功响应为统一返回体。")
 @RequestMapping("/api/products")
 public class ProductController {
 
@@ -59,24 +64,36 @@ public class ProductController {
      * GET /api/products/list
      * GET /api/products/list?categoryId=3
      * GET /api/products/list?status=1
-     * GET /api/products/list?categoryId=3&status=1
+     * GET /api/products/list?categoryId=3&status=1&page=1&size=10
      * <p>
-     * 两个查询参数都是可选的。都不传时返回全部未删除商品。
-     * 这一步不分页。没有数据时 data 为 []，HTTP 仍是 200，code 仍是 200。
+     * categoryId、status 可选。page 从 1 开始，不传默认 1。size 不传默认 10，最大 50。
+     * 没有数据时 data.records 为 []，total 为 0。
      *
      * @param categoryId 可选，按分类筛选
      * @param status     可选，按上下架筛选
-     * @return 统一返回体，data 为未删除商品数组
+     * @param page       页码，从 1 开始
+     * @param size       每页条数，默认 10，最大 50
+     * @return 统一返回体，data 为分页结果
      */
-    @Operation(summary = "商品列表", description = "成功 code=200，data 为未删除商品数组。categoryId、status 都是可选查询参数；都不传时返回全部未删除商品。不分页。没有数据时 data 为 []。")
-    @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为商品数组", content = @Content(schema = @Schema(implementation = ApiResult.class)))
+    @Operation(summary = "商品列表", description = "成功 code=200。data 为 { records, total, page, size }。page 从 1 开始，默认 1；size 默认 10，最大 50。categoryId、status 可选。没有数据时 records 为 []。")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为分页结果", content = @Content(schema = @Schema(implementation = ApiResult.class))),
+            @ApiResponse(responseCode = "400", description = "page 小于 1，或 size 不在 1 到 50", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
+    })
     @GetMapping("/list")
-    public ApiResult<List<Product>> list(
+    public ApiResult<ProductPageResult> list(
             @Parameter(description = "可选。按分类 id 筛选", example = "3")
             @RequestParam(value = "categoryId", required = false) Long categoryId,
             @Parameter(description = "可选。1 上架，0 下架", example = "1")
-            @RequestParam(value = "status", required = false) Integer status) {
-        return ApiResult.ok(productService.listActive(categoryId, status));
+            @RequestParam(value = "status", required = false) Integer status,
+            @Parameter(description = "页码，从 1 开始。不传默认 1", example = "1")
+            @Min(value = 1, message = "页码从 1 开始")
+            @RequestParam(value = "page", required = false, defaultValue = "1") Long page,
+            @Parameter(description = "每页条数。不传默认 10，最大 50", example = "10")
+            @Min(value = 1, message = "每页条数至少为 1")
+            @Max(value = 50, message = "每页条数最多 50")
+            @RequestParam(value = "size", required = false, defaultValue = "10") Long size) {
+        return ApiResult.ok(productService.listActive(categoryId, status, page, size));
     }
 
     /**

@@ -9,7 +9,11 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
 
 import java.util.stream.Collectors;
 
@@ -121,6 +125,50 @@ public class ApiExceptionAdvice {
     public ApiResult<Void> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         String name = ex.getName();
         String message = (name == null || name.isBlank()) ? "参数类型不正确" : (name + " 必须是数字");
+        return ApiResult.fail(400, message);
+    }
+
+    /**
+     * 方法参数校验失败时返回 400。
+     * 商品列表的 page、size 用 @Min、@Max，失败时走这里。
+     * 如果这里不接，可能会被当成 500。
+     *
+     * @param ex 方法参数校验异常
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResult<Void> handleConstraint(ConstraintViolationException ex) {
+        String message = ex.getConstraintViolations().stream()
+                .map(ConstraintViolation::getMessage)
+                .filter(text -> text != null && !text.isBlank())
+                .distinct()
+                .collect(Collectors.joining("；"));
+        if (message.isBlank()) {
+            message = "请求参数不正确";
+        }
+        return ApiResult.fail(400, message);
+    }
+
+    /**
+     * Spring Boot 3 对 Controller 方法参数校验，有时抛 HandlerMethodValidationException。
+     * 同样转成 400 和统一返回体，页面能看到「页码从 1 开始」这类说明。
+     *
+     * @param ex 方法参数校验异常
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResult<Void> handleMethodValidation(HandlerMethodValidationException ex) {
+        String message = ex.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream())
+                .map(error -> error.getDefaultMessage())
+                .filter(text -> text != null && !text.isBlank())
+                .distinct()
+                .collect(Collectors.joining("；"));
+        if (message.isBlank()) {
+            message = "请求参数不正确";
+        }
         return ApiResult.fail(400, message);
     }
 
