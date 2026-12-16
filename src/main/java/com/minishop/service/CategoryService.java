@@ -1,6 +1,7 @@
 package com.minishop.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.minishop.dto.CategoryCreateRequest;
 import com.minishop.entity.Category;
 import com.minishop.mapper.CategoryMapper;
 import jakarta.annotation.Resource;
@@ -12,8 +13,8 @@ import java.util.List;
  * 分类业务层。
  * <p>
  * Controller 不直接操作 Mapper，而是先调用 Service。
- * 这一步业务很薄：只查出未删除的分类列表。以后如果要「分类下还有上架商品才能展示」，
- * 规则写在这里，不要堆到 Controller 里。
+ * 当前有两件事：查出未删除分类列表，以及新增一条分类。
+ * 修改、删除、商品相关规则这一步都不写。
  * <p>
  * @Service 表示这是业务组件，Spring 启动时会创建它，并注入里面的 CategoryMapper。
  */
@@ -45,5 +46,37 @@ public class CategoryService {
         wrapper.orderByAsc(Category::getId);
         // selectList 执行 SELECT。没有符合条件的行时，MyBatis Plus 返回空 ArrayList。
         return categoryMapper.selectList(wrapper);
+    }
+
+    /**
+     * 新增一条分类，并返回写入后的完整记录。
+     * <p>
+     * 步骤：
+     * 1. 把分类名 trim 掉首尾空格。校验注解已经拦住全空格，这里再 trim，库里不会留下 "  食品  " 这种名字。
+     * 2. 组装实体：只填 name 和 deleted=0。id、createdAt、updatedAt 交给数据库自增和默认时间。
+     * 3. insert 之后，MyBatis Plus 会把自增主键填回实体的 id。
+     * 4. 再按 id 查一次，把数据库生成的创建时间、更新时间一起返回给调用方。
+     *
+     * @param request 已经通过校验的请求体，里面至少有 name
+     * @return 新建后的分类，包含数据库生成的 id
+     */
+    public Category create(CategoryCreateRequest request) {
+        // trim：去掉用户输入前后的空格。"  家居日用  " 会存成 "家居日用"。
+        String name = request.getName().trim();
+
+        // 新建实体。不要把请求对象直接塞给 Mapper，避免把不该写的字段带进插入语句。
+        Category category = new Category();
+        category.setName(name);
+        // 新分类默认未删除。表上也有 DEFAULT 0，这里显式写上，读代码时不用去翻表结构。
+        category.setDeleted(0);
+
+        // insert 执行 INSERT INTO category(name, deleted) ...
+        // 主键是自增，插入成功后 category.getId() 就是新 id。
+        categoryMapper.insert(category);
+
+        // 再查一次：插入对象里的 createdAt / updatedAt 这时可能还是 null，
+        // 因为这两个时间是数据库 DEFAULT CURRENT_TIMESTAMP 生成的。
+        // selectById 会把整行读回来，返回结果就能带上时间和 deleted。
+        return categoryMapper.selectById(category.getId());
     }
 }

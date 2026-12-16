@@ -12,9 +12,10 @@
 
 # server：嵌入式 Tomcat 的配置。
 server:
-  # HTTP 监听端口。浏览器访问：
-  #   http://localhost:8080/health
-  #   http://localhost:8080/api/categories
+  # HTTP 监听端口。用户在 IDEA 启动后可以访问：
+  #   GET  http://localhost:8080/health
+  #   GET  http://localhost:8080/api/categories
+  #   POST http://localhost:8080/api/categories   JSON 示例：{"name":"家居日用"}
   port: 8080
 
 # spring：框架本身的配置都放在这一层下面。
@@ -26,7 +27,7 @@ spring:
   # ---------------------------------------------------------------------------
   # 数据源（MySQL）。这一步已经打开自动配置，启动时会按下面几项创建连接池。
   # 库没开、端口写错、或账号密码不对，应用会启动失败。
-  # 连上之后，GET /api/categories 才会真正去查 category 表。
+  # 连上之后，GET /api/categories 才会去查 category 表，POST /api/categories 才会写入新分类。
   # ---------------------------------------------------------------------------
   datasource:
     # MySQL 驱动类名。Spring Boot 3 用 com.mysql.cj.jdbc.Driver，不要再用旧的 com.mysql.jdbc.Driver。

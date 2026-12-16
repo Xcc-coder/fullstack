@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
  * 数据库是下划线命名（created_at），Java 是驼峰（createdAt）。
  * application.yml 里打开了 map-underscore-to-camel-case，MyBatis Plus 会自动对上。
  * <p>
- * 这一步只读列表，所以实体先把查询会用到的字段写全，不额外加表里没有的字段。
+ * 列表查询和新增都会用到这个实体。字段和表保持一一对应，不额外加表里没有的字段。
  */
 @Data
 // 告诉 MyBatis Plus：这个类对应哪一张表。不写的话它会按类名去猜表名。
@@ -36,13 +36,15 @@ public class Category {
 
     /**
      * 创建时间。对应表字段 created_at。
-     * 插入时数据库有 DEFAULT CURRENT_TIMESTAMP，这一步只查询，不会在 Java 里改它。
+     * 新增时 Java 可以不填这个字段，数据库 DEFAULT CURRENT_TIMESTAMP 会自动写入。
+     * 插入后再按 id 查一次，返回结果里就能带上这个时间。
      */
     private LocalDateTime createdAt;
 
     /**
      * 更新时间。对应表字段 updated_at。
-     * 表上有 ON UPDATE CURRENT_TIMESTAMP，行被更新时数据库会自动改这个时间。
+     * 新增时同样可以不填，数据库会写入当前时间。
+     * 表上有 ON UPDATE CURRENT_TIMESTAMP，以后如果做修改，行被更新时数据库会自动改这个时间。
      */
     private LocalDateTime updatedAt;
 

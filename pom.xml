@@ -43,8 +43,8 @@
 
     <!-- name / description 只是给人看的项目说明，不影响编译。 -->
     <name>mini-shop</name>
-    <!-- 这一步已经接上 MySQL，并提供分类列表接口。商品完整 CRUD、登录、前端仍未做。 -->
-    <description>简易商城后端：已接 MySQL，提供分类列表查询</description>
+    <!-- 已接 MySQL。分类目前有列表查询和新增。修改、删除、商品、登录、前端仍未做。 -->
+    <description>简易商城后端：已接 MySQL，提供分类列表查询和新增</description>
 
     <!--
       properties：集中放版本和编码。
@@ -78,8 +78,7 @@
 
         <!--
           参数校验起步依赖。
-          下一步写「商品名不能为空」「价格必须大于 0」这类规则时，
-          会用 @NotBlank、@Min 等注解。现在先加进项目，业务代码还没写。
+          新增分类时用 @NotBlank、@Size 检查 name。Controller 方法参数上的 @Valid 会触发这些规则。
           Spring Boot 3 的 web starter 默认不再自带校验，所以要单独引入。
         -->
         <dependency>
