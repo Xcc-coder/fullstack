@@ -1,0 +1,36 @@
+package com.minishop.config;
+
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Info;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * 接口文档的基础信息配置。
+ * <p>
+ * Knife4j / springdoc 启动后会读取这个 OpenAPI Bean，
+ * 把标题、版本、描述显示在文档页顶部。
+ * 用户在 IDEA 启动应用后，打开 http://localhost:8080/doc.html 即可看到。
+ */
+@Configuration
+public class OpenApiConfig {
+
+    /**
+     * 提供文档标题、版本和说明。
+     * 这些文字只影响文档页展示，不改变任何接口路径或返回值。
+     *
+     * @return 给 springdoc 使用的 OpenAPI 描述对象
+     */
+    @Bean
+    public OpenAPI miniShopOpenApi() {
+        return new OpenAPI()
+                .info(new Info()
+                        // 文档页顶部的标题。
+                        .title("miniShop 接口文档")
+                        // 文档版本，方便对照当前后端做到哪一步。
+                        .version("0.0.1")
+                        // 说明当前约定：查询 GET，提交 POST，不用 PUT / DELETE。
+                        .description("简易商城后端。查询用 GET，提交用 POST，不用 PUT / DELETE。"
+                                + "当前包含健康检查，以及分类 list / get / create / update / delete。"));
+    }
+}

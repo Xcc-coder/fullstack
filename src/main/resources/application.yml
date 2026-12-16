@@ -76,3 +76,19 @@ mybatis-plus:
       # 未删除时，deleted 列的值。GET /api/categories/list 只返回这种行。
       # POST /api/categories/delete 会把这一列从 0 改成 1，不会把行从数据库里删掉。
       logic-not-delete-value: 0
+
+# Knife4j 文档。用户在 IDEA 启动后打开 http://localhost:8080/doc.html
+# 这些配置只影响文档页，不改变分类接口的路径和返回值。
+# 注意：Knife4j 4.5.0 自带的自动配置已在启动类排除，改由 Knife4jCompatConfig 注册兼容 Bean。
+# 原因是它对 springdoc 2.8 的 getGroupConfigs() 返回类型判断过时，会让 /v3/api-docs 变成 500。
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+# springdoc 生成 OpenAPI JSON。Knife4j 的页面会读取 /v3/api-docs。
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

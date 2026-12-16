@@ -1,10 +1,19 @@
 package com.minishop.controller;
 
+import com.minishop.dto.ApiErrorResult;
 import com.minishop.dto.CategoryCreateRequest;
 import com.minishop.dto.CategoryDeleteRequest;
+import com.minishop.dto.CategoryDeleteResult;
 import com.minishop.dto.CategoryUpdateRequest;
 import com.minishop.entity.Category;
 import com.minishop.service.CategoryService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,9 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 分类接口。
@@ -37,10 +44,11 @@ import java.util.Map;
  * </ul>
  * 旧的 REST 路径已经去掉。校验、404、软删除行为保持不变。
  * <p>
- * @RestController = @Controller + 返回值直接写成 HTTP 响应体。
+ * @Tag 把下面这些接口归到文档左侧的「商品分类」分组。
+ * @Operation 描述每一个接口。这些注解只影响文档，不改变路径和业务。
  */
 @RestController
-// 这个类下面的接口路径都以 /api/categories 开头。
+@Tag(name = "商品分类", description = "分类列表、详情、新增、修改、软删除。查询 GET，提交 POST。")
 @RequestMapping("/api/categories")
 public class CategoryController {
 
@@ -52,49 +60,49 @@ public class CategoryController {
 
     /**
      * 查询未删除分类列表。
-     * <p>
-     * GET http://localhost:8080/api/categories/list
-     * 没有分类时返回 []，HTTP 状态码仍是 200。
+     * GET /api/categories/list
      *
      * @return 未删除分类的 JSON 数组
      */
+    @Operation(summary = "分类列表", description = "返回 deleted = 0 的分类，按 id 升序。没有数据时返回空数组 []。")
     @GetMapping("/list")
     public List<Category> list() {
-        // 把查询交给 Service。Controller 里不写 SQL，也不直接注入 Mapper。
         return categoryService.listActive();
     }
 
     /**
      * 按 id 查询一条分类。
-     * <p>
-     * GET http://localhost:8080/api/categories/get?id=3
-     * 查询参数用 id，路径本身叫 get，表示「取一条」。
-     * id 缺失或不是数字时，Spring 会返回 400。
-     * <p>
-     * 成功时返回完整分类 JSON。
-     * 只返回 deleted = 0 的分类。id 不存在或已软删时，HTTP 404。
+     * GET /api/categories/get?id=3
      *
      * @param id 查询参数里的分类 id
      * @return 未删除的完整分类
      */
+    @Operation(summary = "分类详情", description = "按查询参数 id 取一条未删除分类。id 缺失或不是数字时返回 400；不存在或已软删时返回 404。")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "查到分类", content = @Content(schema = @Schema(implementation = Category.class))),
+            @ApiResponse(responseCode = "400", description = "缺少 id，或 id 不是数字"),
+            @ApiResponse(responseCode = "404", description = "分类不存在或已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
+    })
     @GetMapping("/get")
-    public Category get(@RequestParam("id") Long id) {
-        // 是否存在、是否已软删，都由 Service 判断。
+    public Category get(
+            // @Parameter 说明查询参数 id 的含义，文档页会显示「分类 id」。
+            @Parameter(description = "分类 id", required = true, example = "3")
+            @RequestParam("id") Long id) {
         return categoryService.getActiveById(id);
     }
 
     /**
      * 新增分类。
-     * <p>
-     * POST http://localhost:8080/api/categories/create
-     * Body：{"name":"家居日用"}
-     * <p>
-     * @Valid 打开校验：name 为空或超过 50 字时返回 400。
-     * 成功时返回新建后的分类 JSON，里面带数据库生成的 id。
+     * POST /api/categories/create
      *
      * @param request 请求体，至少包含 name
      * @return 新建后的分类
      */
+    @Operation(summary = "新增分类", description = "请求体只需要 name。成功后返回带 id 的完整分类。name 为空或超过 50 字时返回 400。")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "新增成功", content = @Content(schema = @Schema(implementation = Category.class))),
+            @ApiResponse(responseCode = "400", description = "name 为空、全是空格，或超过 50 个字符")
+    })
     @PostMapping("/create")
     public Category create(@Valid @RequestBody CategoryCreateRequest request) {
         return categoryService.create(request);
@@ -102,44 +110,43 @@ public class CategoryController {
 
     /**
      * 修改分类名称。
-     * <p>
-     * POST http://localhost:8080/api/categories/update
-     * Body：{"id":3,"name":"家居生活"}
-     * 不用 PUT。id 和 name 都在请求体里。
-     * <p>
-     * id 或 name 不合法时返回 400。
-     * id 不存在或已删除时返回 404。
-     * 成功时返回更新后的完整分类 JSON。
+     * POST /api/categories/update
      *
      * @param request 请求体，包含 id 和 name
      * @return 更新后的分类
      */
+    @Operation(summary = "修改分类", description = "用 POST 提交，不用 PUT。请求体包含 id 和 name。校验失败 400；分类不存在或已删除 404。")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "修改成功", content = @Content(schema = @Schema(implementation = Category.class))),
+            @ApiResponse(responseCode = "400", description = "id 为空，或 name 不合法"),
+            @ApiResponse(responseCode = "404", description = "分类不存在或已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
+    })
     @PostMapping("/update")
     public Category update(@Valid @RequestBody CategoryUpdateRequest request) {
-        // id 从请求体取出，再交给原来的修改逻辑。校验、404、软删除过滤都不变。
         return categoryService.update(request.getId(), request);
     }
 
     /**
      * 软删除分类。
-     * <p>
-     * POST http://localhost:8080/api/categories/delete
-     * Body：{"id":3}
-     * 不用 DELETE 方法。路径里的 delete 只是动作名，真正执行的是把 deleted 改成 1。
-     * <p>
-     * 成功时 HTTP 200，返回 {"id":3,"message":"分类已软删除"}。
-     * id 不存在或已经删除时返回 404。
+     * POST /api/categories/delete
      *
      * @param request 请求体，包含 id
      * @return 含被删 id 的简单结果
      */
+    @Operation(summary = "软删除分类", description = "用 POST 提交，不用 DELETE 方法。把 deleted 从 0 改成 1。id 不存在或已经删除时返回 404。")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "软删除成功", content = @Content(schema = @Schema(implementation = CategoryDeleteResult.class))),
+            @ApiResponse(responseCode = "400", description = "id 为空"),
+            @ApiResponse(responseCode = "404", description = "分类不存在或已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
+    })
     @PostMapping("/delete")
-    public Map<String, Object> delete(@Valid @RequestBody CategoryDeleteRequest request) {
+    public CategoryDeleteResult delete(@Valid @RequestBody CategoryDeleteRequest request) {
         Long deletedId = categoryService.delete(request.getId());
 
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("id", deletedId);
-        body.put("message", "分类已软删除");
+        // 字段仍是 id 和 message，和原先 Map 返回保持一致。
+        CategoryDeleteResult body = new CategoryDeleteResult();
+        body.setId(deletedId);
+        body.setMessage("分类已软删除");
         return body;
     }
 }

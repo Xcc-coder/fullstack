@@ -62,7 +62,36 @@
           3.5.19 是 mybatis-plus-spring-boot3-starter 的当前稳定版，专门给 Spring Boot 3 用。
         -->
         <mybatis-plus.version>3.5.19</mybatis-plus.version>
+        <!--
+          Knife4j 课程版本。4.5.0 是 jakarta 起步依赖在 Maven Central 上、课程里用过的稳定版。
+          它自带的 springdoc 偏旧，Boot 3.5 需要换成下面的 springdoc.version。
+        -->
+        <knife4j.version>4.5.0</knife4j.version>
+        <!--
+          springdoc 2.8.x 面向 Spring Boot 3。课程用过 2.8.13。
+          不要升到 springdoc 3.x，那是给更新的 Boot 线准备的。
+        -->
+        <springdoc.version>2.8.13</springdoc.version>
+        <!--
+          commons-lang3：CVE-2025-48924 影响 3.18.0 之前的版本。
+          Knife4j / springdoc 传递进来的可能是 3.13 或 3.17，这里强制换成 3.18.0。
+        -->
+        <commons-lang3.version>3.18.0</commons-lang3.version>
     </properties>
+
+    <!--
+      覆盖 Spring Boot 父工程对 commons-lang3 的版本管理。
+      只在 dependencies 里写版本，有时仍会被 BOM 压回 3.17.0。
+    -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-lang3</artifactId>
+                <version>${commons-lang3.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <!--
@@ -128,6 +157,50 @@
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <optional>true</optional>
+        </dependency>
+
+        <!--
+          Knife4j 文档起步依赖，给 Spring Boot 3 / Jakarta 用。
+          用户自己在 IDEA 启动后，浏览器打开 http://localhost:8080/doc.html 看接口文档。
+          这里排除它自带的 springdoc UI，改用下面单独引入的兼容版本。
+          同时排除传递进来的 commons-lang3，避免带进不安全旧版本。
+        -->
+        <dependency>
+            <groupId>com.github.xiaoymin</groupId>
+            <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
+            <version>${knife4j.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springdoc</groupId>
+                    <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.apache.commons</groupId>
+                    <artifactId>commons-lang3</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!--
+          springdoc 的 WebMvc UI。Boot 3 需要 jakarta 版。
+          Knife4j 的 doc.html 底层仍依赖它生成 /v3/api-docs。
+        -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.apache.commons</groupId>
+                    <artifactId>commons-lang3</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- 安全版本的 commons-lang3。版本由上面的 dependencyManagement 锁定。 -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
         </dependency>
     </dependencies>
 

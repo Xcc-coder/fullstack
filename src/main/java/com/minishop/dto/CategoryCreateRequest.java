@@ -1,5 +1,6 @@
 package com.minishop.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -14,8 +15,11 @@ import lombok.Data;
  * </ul>
  * <p>
  * 示例 JSON：{"name":"家居日用"}
+ * <p>
+ * @Schema 只影响文档展示，校验规则仍由 @NotBlank、@Size 执行。
  */
 @Data
+@Schema(description = "新增分类请求")
 public class CategoryCreateRequest {
 
     /**
@@ -25,6 +29,7 @@ public class CategoryCreateRequest {
      * @Size(max = 50)：和表字段 VARCHAR(50) 对齐，避免超长名字写库失败。
      * 真正入库前，Service 还会再 trim 一次，去掉首尾空格。
      */
+    @Schema(description = "分类名，不能为空，最长 50 个字符", example = "家居日用", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "分类名不能为空")
     @Size(max = 50, message = "分类名最长 50 个字符")
     private String name;

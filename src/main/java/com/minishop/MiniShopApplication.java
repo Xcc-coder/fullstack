@@ -27,6 +27,12 @@ import org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoCo
         RedisAutoConfiguration.class,
         // 排除 Redis Repository 自动配置：它是 Spring Data Redis 的配套，和上面一起关掉，避免半开半关。
         RedisRepositoriesAutoConfiguration.class
+}, excludeName = {
+        // 排除 Knife4j 4.5.0 自带的自动配置。
+        // 它会注册 Knife4jOpenApiCustomizer，而这个类按 List 调用 springdoc 2.8 已改成 Set 的 getGroupConfigs()，
+        // 访问 /v3/api-docs 时会 NoSuchMethodError，文档页随之 500。
+        // 兼容实现改由 Knife4jCompatConfig 提供。
+        "com.github.xiaoymin.knife4j.spring.configuration.Knife4jAutoConfiguration"
 })
 // 扫描 Mapper 接口所在包。没有这一行，@Mapper 有时也能扫到，但显式写上更清楚，也和课程写法一致。
 @MapperScan("com.minishop.mapper")
