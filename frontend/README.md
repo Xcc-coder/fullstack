@@ -1,0 +1,42 @@
+# miniShop 分类调试前端
+
+这是 `D:\miniShop` 的 Vue 3 + Vite 调试页，只对接后端已经存在的分类接口。
+
+## 安装依赖
+
+```bash
+cd D:\miniShop\frontend
+npm install
+```
+
+## 用户自己启动
+
+前端页面地址是 **http://localhost:5173**，不是 8080。
+8080 是 IDEA 里的后端接口。浏览器如果打开一个没有进程在听的端口，就会看到 `ERR_CONNECTION_REFUSED`。
+
+1. 先在 IDEA 里运行 `MiniShopApplication`。
+2. 再开一个终端：
+
+```bash
+cd D:\miniShop\frontend
+npm run dev
+```
+
+3. 浏览器打开：
+   - `http://localhost:5173`
+   - 或 `http://127.0.0.1:5173`
+
+开发服务器配置了 `host: true`，这两个地址都可以。
+
+## 代理说明
+
+axios 的 `baseURL` 是相对路径 `/api`。
+`vite.config.js` 把 `/api` 转到 `http://localhost:8080`。
+因此页面请求 `/api/categories` 时，实际打到后端 8080。
+
+## 编译校验
+
+```bash
+cd D:\miniShop\frontend
+npm run build
+```

@@ -1,0 +1,16 @@
+// 前端入口。Vite 加载 index.html 后执行这里。
+import { createApp } from 'vue'
+import { createPinia } from 'pinia'
+// UnoCSS 生成的原子类。没有这一行，模板里的 class 不会生效。
+import 'virtual:uno.css'
+import './style.css'
+import App from './App.vue'
+import router from './router/index.js'
+
+const app = createApp(App)
+
+// Pinia 必须在组件使用 store 之前装上。
+app.use(createPinia())
+// 路由负责把 / 渲染成分类调试页。
+app.use(router)
+app.mount('#app')

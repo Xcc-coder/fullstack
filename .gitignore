@@ -8,3 +8,7 @@ target/
 # 操作系统杂项
 .DS_Store
 Thumbs.db
+
+# 前端依赖和构建产物。npm install / npm run build 会生成，不要当源码提交。
+frontend/node_modules/
+frontend/dist/

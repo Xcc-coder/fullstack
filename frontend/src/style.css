@@ -1,0 +1,35 @@
+/* 基础重置。UnoCSS 的 presetUno 默认不带 preflight，
+   不写 border-box 时，input 的 width:100% 再加左右 padding 和边框，会比卡片更宽，右侧圆角就被裁掉。 */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #f5f5f7;
+  color: #1d1d1f;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 表单控件完整落在容器里：宽度 100%，边框计入宽度，不横向溢出。 */
+input,
+button,
+textarea,
+select {
+  font-family: inherit;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+input {
+  width: 100%;
+}
