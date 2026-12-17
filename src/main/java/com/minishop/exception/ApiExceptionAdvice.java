@@ -173,6 +173,19 @@ public class ApiExceptionAdvice {
     }
 
     /**
+     * 未登录或登录失败时返回 401。
+     * 登录失败固定「用户名或密码错误」。缺少 token 时是「请先登录」。
+     *
+     * @param ex 未授权异常
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(UnauthorizedException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ApiResult<Void> handleUnauthorized(UnauthorizedException ex) {
+        return ApiResult.fail(401, ex.getMessage());
+    }
+
+    /**
      * 其它未单独处理的异常也包成统一结构，避免再漏出 Spring 默认错误体。
      * 给用户看的说明用固定中文，不把内部堆栈写进 message。
      *

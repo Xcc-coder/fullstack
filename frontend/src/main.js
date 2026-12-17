@@ -11,6 +11,6 @@ const app = createApp(App)
 
 // Pinia 必须在组件使用 store 之前装上。
 app.use(createPinia())
-// 路由负责把 / 渲染成分类调试页。
+// 路由负责登录页、分类页和商品页。未登录访问业务页会转到 /login。
 app.use(router)
 app.mount('#app')

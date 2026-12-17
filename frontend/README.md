@@ -1,6 +1,6 @@
 # miniShop 分类调试前端
 
-这是 `D:\miniShop` 的 Vue 3 + Vite 页面。分类页在 `/`，商品页在 `/products`。
+这是 `D:\miniShop` 的 Vue 3 + Vite 页面。登录页在 `/login`，分类页在 `/`，商品页在 `/products`。
 
 ## 安装依赖
 
@@ -23,9 +23,11 @@ npm run dev
 ```
 
 3. 浏览器打开：
+   - 登录：`http://localhost:5173/login`
    - 分类：`http://localhost:5173/`
    - 商品列表、详情、新增、修改和删除：`http://localhost:5173/products`
    - 或把上面的 localhost 换成 `127.0.0.1`
+   - 未登录访问分类页或商品页，会先跳到登录页
 
 开发服务器配置了 `host: true`，这两个地址都可以。
 
@@ -37,7 +39,8 @@ axios 的 `baseURL` 是相对路径 `/api`。
 分类接口：GET list/get，POST create/update/delete。商品目前有 GET /api/products/list、GET /api/products/get、POST /api/products/create、POST /api/products/update、POST /api/products/delete。前端不再调用 PUT、DELETE。
 业务接口统一返回 `{ code, message, data }`。成功 `code=200`。axios 拦截器在成功时把 `data` 交给页面，失败时抛出 `message`。
 商品列表分页：`GET /api/products/list?page=1&size=10`。`data` 为 `{ records, total, page, size }`。分类列表仍返回全量。
-改完后端后，需要在 IDEA 里重启 MiniShopApplication，再刷新前端页面。
+登录：`POST /api/auth/login`。成功后前端保存 token，后续请求带 `Authorization: Bearer ...`。分类和商品接口，包括列表，都需要登录。
+改完后端后，需要在 IDEA 里重启 MiniShopApplication，再刷新前端页面。先在 Navicat 执行 `sql/user.sql` 和 `sql/seed-user.sql`。
 
 ## 编译校验
 

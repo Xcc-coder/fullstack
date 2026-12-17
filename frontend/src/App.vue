@@ -1,8 +1,19 @@
 <script setup>
-// 根组件：顶栏 + 路由出口。分类页和商品页都从这里切换。
-import { useRoute } from 'vue-router'
+// 根组件：顶栏 + 路由出口。
+// 未登录时顶栏只留品牌名。登录后显示分类、商品、用户名和退出。
+import { useRoute, useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import { useAuthStore } from './stores/auth.js'
 
 const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const { isLoggedIn, username } = storeToRefs(auth)
+
+function onLogout() {
+  auth.clearSession()
+  router.replace('/login')
+}
 </script>
 
 <template>
@@ -10,8 +21,8 @@ const route = useRoute()
     <!-- 苹果官网那种细顶栏：贴顶、半透明、背后内容能透出来。 -->
     <header class="sticky top-0 z-20 border-b border-black/8 bg-white/72 backdrop-blur-xl">
       <div class="mx-auto flex h-12 w-[min(1080px,calc(100%-48px))] items-center justify-between gap-4 max-[760px]:w-[min(1080px,calc(100%-32px))]">
-        <router-link to="/" class="text-[17px] font-semibold tracking-tight text-ink no-underline">miniShop</router-link>
-        <nav class="flex items-center gap-5 text-[13px]">
+        <router-link :to="isLoggedIn ? '/' : '/login'" class="text-[17px] font-semibold tracking-tight text-ink no-underline">miniShop</router-link>
+        <nav v-if="isLoggedIn" class="flex items-center gap-4 text-[13px] max-[760px]:gap-3">
           <router-link
             to="/"
             class="no-underline"
@@ -26,6 +37,14 @@ const route = useRoute()
           >
             商品
           </router-link>
+          <span class="max-w-[8em] truncate text-mute">{{ username }}</span>
+          <button
+            class="h-8 w-auto shrink-0 cursor-pointer rounded-full border-0 bg-[#e8e8ed] px-3 text-[13px] text-ink"
+            type="button"
+            @click="onLogout"
+          >
+            退出
+          </button>
         </nav>
       </div>
     </header>

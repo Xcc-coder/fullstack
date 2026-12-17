@@ -14,6 +14,9 @@
 server:
   # HTTP 监听端口。用户在 IDEA 启动后可以访问：
   #   GET  http://localhost:8080/health
+  #   POST http://localhost:8080/api/auth/login  JSON：{"username":"admin","password":"..."}
+  #   GET  http://localhost:8080/api/auth/me  请求头 Authorization: Bearer <token>
+  # 分类、商品接口都需要登录，列表也一样。未登录返回 code=401。
   # 分类接口约定：查询用 GET，提交用 POST，不用 PUT / DELETE。
   #   GET  http://localhost:8080/api/categories/list
   #   GET  http://localhost:8080/api/categories/get?id=3
@@ -104,3 +107,12 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+# 登录 token 配置。
+# secret 用来签发和校验 JWT。HS256 要求至少 32 个字符。
+# 这是本地学习用的密钥，不是生产密钥。以后如果部署到公网，应换成你自己的长随机串，并且不要提交到公开仓库。
+# expire-hours：token 有效小时数。过期后前端会收到 401，需要重新登录。
+minishop:
+  jwt:
+    secret: miniShopLocalLearnJwtSecretKey32b
+    expire-hours: 24

@@ -1,5 +1,5 @@
 /**
- * axios 实例。分类和商品请求都从这里发出。
+ * axios 实例。分类、商品、登录请求都从这里发出。
  *
  * baseURL 用相对路径 /api：
  * - 开发时浏览器请求当前 Vite 源，例如 http://localhost:5173/api/categories/list
@@ -8,14 +8,19 @@
  *
  * 后端业务接口现在统一返回：
  * { code, message, data }
- * 成功 code=200。失败用 400、404 等。
+ * 成功 code=200。失败用 400、401、404 等。
  * 拦截器按 code 判断成败：成功把 data 交给页面，失败抛出 message。
- * 这样分类页、商品页仍然按原来的对象和数组写，不必每个仓库再拆一层。
+ *
+ * 登录后，请求拦截器会带上 Authorization: Bearer token。
+ * 收到 401 时清掉本地 token，并回到登录页。登录接口自己返回的 401 不跳转，方便页面显示「用户名或密码错误」。
  */
 import axios from 'axios'
 
 /** 和后端约定：成功业务码固定 200。 */
 const SUCCESS_CODE = 200
+
+/** 本地保存 token 的键，和 auth store 保持一致。 */
+const TOKEN_KEY = 'minishop-token'
 
 /**
  * 判断是不是统一返回体。
@@ -57,6 +62,25 @@ export function formatBackendError(status, body) {
   return status ? `请求失败，HTTP ${status}` : '请求失败'
 }
 
+/**
+ * 401 时清登录态并回到登录页。
+ * 登录请求本身失败时不跳转，页面要留下错误提示。
+ *
+ * @param {any} config axios 请求配置
+ */
+function handleUnauthorized(config) {
+  const url = config && config.url ? String(config.url) : ''
+  if (url.includes('/auth/login')) {
+    return
+  }
+  // 这里不引用 store / router，避免和登录模块互相导入形成环。
+  localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem('minishop-username')
+  if (window.location.pathname !== '/login') {
+    window.location.assign('/login')
+  }
+}
+
 // 创建实例。timeout 避免后端没启动时代理一直挂起。
 const http = axios.create({
   baseURL: '/api',
@@ -64,6 +88,15 @@ const http = axios.create({
   headers: {
     Accept: 'application/json',
   },
+})
+
+// 请求拦截器：本地有 token 就带上。登录接口也可以带，后端不依赖这次请求的旧 token。
+http.interceptors.request.use((config) => {
+  const token = localStorage.getItem(TOKEN_KEY)
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
 })
 
 // 响应拦截器：
@@ -82,6 +115,9 @@ http.interceptors.response.use(
       const wrapped = new Error(formatBackendError(body.code, body))
       wrapped.status = body.code
       wrapped.body = body
+      if (Number(body.code) === 401) {
+        handleUnauthorized(response.config)
+      }
       return Promise.reject(wrapped)
     }
     // 万一碰到非统一结构，仍把原始 body 交出去，避免误伤。
@@ -103,6 +139,9 @@ http.interceptors.response.use(
     const wrapped = new Error(formatBackendError(status, body))
     wrapped.status = status
     wrapped.body = body
+    if (Number(status) === 401) {
+      handleUnauthorized(error.config)
+    }
     return Promise.reject(wrapped)
   },
 )

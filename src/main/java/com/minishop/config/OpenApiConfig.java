@@ -1,7 +1,10 @@
 package com.minishop.config;
 
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -31,9 +34,17 @@ public class OpenApiConfig {
                         .version("0.0.1")
                         // 说明当前约定：查询 GET，提交 POST，不用 PUT / DELETE。
                         .description("简易商城后端。查询用 GET，提交用 POST，不用 PUT / DELETE。"
-                                + "业务接口统一返回 { code, message, data }：成功 code=200，失败用 400 / 404 等，data 放原来的业务对象，没有数据时为 null。"
-                                + "当前包含健康检查、分类 list / get / create / update / delete，以及商品 list / get / create / update / delete。"
+                                + "业务接口统一返回 { code, message, data }：成功 code=200，失败用 400 / 401 / 404 等，data 放原来的业务对象，没有数据时为 null。"
+                                + "当前包含健康检查、登录、分类 list / get / create / update / delete，以及商品 list / get / create / update / delete。"
                                 + "商品列表分页：page 从 1 开始，size 默认 10，最大 50；data 为 records / total / page / size。分类列表仍返回全量。"
-                                + "文档页 /doc.html 和 /v3/api-docs 不走这套包装。"));
+                                + "分类和商品接口，包括列表，都需要登录。请求头带 Authorization: Bearer token。"
+                                + "文档页 /doc.html 和 /v3/api-docs 不走这套包装，也不要求登录。"))
+                .components(new Components().addSecuritySchemes("bearerAuth",
+                        new SecurityScheme()
+                                .type(SecurityScheme.Type.HTTP)
+                                .scheme("bearer")
+                                .bearerFormat("JWT")
+                                .description("登录成功后把 data.token 填到这里。")))
+                .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));
     }
 }

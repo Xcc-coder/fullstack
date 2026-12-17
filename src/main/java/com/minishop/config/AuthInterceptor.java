@@ -1,0 +1,115 @@
+package com.minishop.config;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.minishop.dto.ApiResult;
+import io.jsonwebtoken.Claims;
+import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+import java.nio.charset.StandardCharsets;
+
+/**
+ * 登录拦截器。
+ * <p>
+ * 分类、商品接口，以及 GET /api/auth/me，都要求已经登录。
+ * 列表也要求登录：这一步没有公开商城首页，分类页和商品页都按登录后使用。
+ * 未登录、token 缺失、过期或签名不对时，直接写统一返回体，code=401，不再进入 Controller。
+ * <p>
+ * 不拦截：
+ * <ul>
+ *   <li>POST /api/auth/login</li>
+ *   <li>GET /health</li>
+ *   <li>Knife4j / springdoc 文档路径，例如 /doc.html、/v3/api-docs、/swagger-ui</li>
+ * </ul>
+ */
+@Component
+public class AuthInterceptor implements HandlerInterceptor {
+
+    /**
+     * 请求属性名。Controller 从这里取出当前用户名。
+     */
+    public static final String ATTR_USERNAME = "loginUsername";
+
+    /**
+     * 请求属性名。需要时可以取出当前用户 id。
+     */
+    public static final String ATTR_USER_ID = "loginUserId";
+
+    /**
+     * 解析 token。
+     */
+    @Resource
+    private JwtUtil jwtUtil;
+
+    /**
+     * 把 401 JSON 写回浏览器。
+     */
+    @Resource
+    private ObjectMapper objectMapper;
+
+    /**
+     * 进入 Controller 之前检查登录态。
+     *
+     * @return true 放行；false 表示已经写了 401 响应
+     */
+    @Override
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+        // 浏览器跨域预检不带业务 token，这里直接放行。本项目前端走 Vite 代理，一般遇不到预检。
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            return true;
+        }
+
+        String header = request.getHeader("Authorization");
+        String token = extractBearer(header);
+        if (token == null) {
+            writeUnauthorized(response, "请先登录");
+            return false;
+        }
+
+        try {
+            Claims claims = jwtUtil.parseToken(token);
+            request.setAttribute(ATTR_USER_ID, claims.getSubject());
+            request.setAttribute(ATTR_USERNAME, claims.get("username", String.class));
+            return true;
+        } catch (Exception ex) {
+            // 过期、伪造、格式不对，都按未登录处理，不把内部异常原文给用户。
+            writeUnauthorized(response, "请先登录");
+            return false;
+        }
+    }
+
+    /**
+     * 从 Authorization 头取出 Bearer token。
+     *
+     * @param header 请求头原文
+     * @return token；没有或格式不对时返回 null
+     */
+    private String extractBearer(String header) {
+        if (header == null) {
+            return null;
+        }
+        String value = header.trim();
+        if (value.length() < 8 || !value.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            return null;
+        }
+        String token = value.substring(7).trim();
+        return token.isEmpty() ? null : token;
+    }
+
+    /**
+     * 写出未登录的统一返回体。HTTP 状态和 JSON 里的 code 都是 401。
+     *
+     * @param response HTTP 响应
+     * @param message  给用户看的说明
+     */
+    private void writeUnauthorized(HttpServletResponse response, String message) throws Exception {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        objectMapper.writeValue(response.getWriter(), ApiResult.fail(401, message));
+    }
+}

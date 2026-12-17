@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,7 +36,8 @@ public class HealthController {
      *
      * @return 统一返回体，data 为健康检查对象
      */
-    @Operation(summary = "健康检查", description = "返回统一结构。成功 code=200，data 里是原来的 status / app / message。不探测 MySQL / Redis。")
+    @SecurityRequirements
+    @Operation(summary = "健康检查", description = "返回统一结构。成功 code=200，data 里是原来的 status / app / message。不探测 MySQL / Redis。不需要登录。")
     @ApiResponse(responseCode = "200", description = "统一成功返回体", content = @Content(schema = @Schema(implementation = ApiResult.class)))
     @GetMapping("/health")
     public ApiResult<HealthResult> health() {

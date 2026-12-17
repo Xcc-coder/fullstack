@@ -43,8 +43,8 @@
 
     <!-- name / description 只是给人看的项目说明，不影响编译。 -->
     <name>mini-shop</name>
-    <!-- 已接 MySQL。分类和商品接口齐全；商品列表分页；业务响应统一为 code / message / data。登录仍未做。 -->
-    <description>简易商城后端：分类和商品接口，商品列表分页，统一返回体 code / message / data</description>
+    <!-- 已接 MySQL。分类和商品接口齐全；商品列表分页；已做登录。角色权限下一步再做。 -->
+    <description>简易商城后端：分类和商品接口，登录，统一返回体 code / message / data</description>
 
     <!--
       properties：集中放版本和编码。
@@ -77,6 +77,11 @@
           Knife4j / springdoc 传递进来的可能是 3.13 或 3.17，这里强制换成 3.18.0。
         -->
         <commons-lang3.version>3.18.0</commons-lang3.version>
+        <!--
+          jjwt 用来签发和校验登录 token。
+          0.12.6 支持 Java 17 和 HS256。三个模块要一起引入：api、impl、jackson。
+        -->
+        <jjwt.version>0.12.6</jjwt.version>
     </properties>
 
     <!--
@@ -103,6 +108,37 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!--
+          只引入密码哈希工具，不引入完整的 Spring Security 过滤器链。
+          BCryptPasswordEncoder 用来校验 user.password 里的哈希。
+          不启用整套 Security，是为了 Knife4j 文档路径和现有接口不被默认登录页拦住。
+        -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+
+        <!-- JWT 接口。编译时用它创建、解析 token。 -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>${jjwt.version}</version>
+        </dependency>
+        <!-- JWT 实现。运行时需要，编译业务代码通常不直接 import 实现类。 -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- JWT 用 Jackson 读写 token 里的 JSON。 -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
         </dependency>
 
         <!--
