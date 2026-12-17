@@ -1,5 +1,6 @@
 package com.minishop.controller;
 
+import com.minishop.annotation.RequirePermission;
 import com.minishop.dto.ApiErrorResult;
 import com.minishop.dto.ApiResult;
 import com.minishop.dto.ProductCreateRequest;
@@ -43,6 +44,10 @@ import org.springframework.web.bind.annotation.RestController;
  * </ul>
  * 商品列表分页：page 从 1 开始，size 默认 10，最大 50。
  * 列表的 data 是 { records, total, page, size }，不再直接返回数组。
+ * 这些接口都要先登录。每个方法再用 @RequirePermission 声明所需权限。
+ * 读也挂权限：list 需要 product:list，get 需要 product:get。
+ * 写操作分别需要 product:create、product:update、product:delete。
+ * 未登录返回 401。已登录但没有对应权限返回 403。
  * <p>
  * @Tag 把这些接口归到文档左侧的「商品」分组。
  * @Validated 让方法参数上的 @Min、@Max 生效。
@@ -75,11 +80,14 @@ public class ProductController {
      * @param size       每页条数，默认 10，最大 50
      * @return 统一返回体，data 为分页结果
      */
-    @Operation(summary = "商品列表", description = "成功 code=200。data 为 { records, total, page, size }。page 从 1 开始，默认 1；size 默认 10，最大 50。categoryId、status 可选。没有数据时 records 为 []。")
+    @Operation(summary = "商品列表", description = "需要登录，且需要权限 product:list。成功 code=200。data 为 { records, total, page, size }。page 从 1 开始，默认 1；size 默认 10，最大 50。categoryId、status 可选。没有数据时 records 为 []。未登录 401；没有权限 403。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为分页结果", content = @Content(schema = @Schema(implementation = ApiResult.class))),
-            @ApiResponse(responseCode = "400", description = "page 小于 1，或 size 不在 1 到 50", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
+            @ApiResponse(responseCode = "400", description = "page 小于 1，或 size 不在 1 到 50", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
+            @ApiResponse(responseCode = "401", description = "请先登录", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
+            @ApiResponse(responseCode = "403", description = "没有权限执行此操作", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
     })
+    @RequirePermission("product:list")
     @GetMapping("/list")
     public ApiResult<ProductPageResult> list(
             @Parameter(description = "可选。按分类 id 筛选", example = "3")
@@ -103,12 +111,15 @@ public class ProductController {
      * @param id 查询参数里的商品 id
      * @return 统一返回体，data 为未删除的完整商品
      */
-    @Operation(summary = "商品详情", description = "按查询参数 id 取一条未删除商品。成功时 data 为商品对象。id 缺失或不是数字时返回 400；不存在或已删除时返回 404。失败时 data 为 null。")
+    @Operation(summary = "商品详情", description = "需要登录，且需要权限 product:get。按查询参数 id 取一条未删除商品。成功时 data 为商品对象。id 缺失或不是数字时返回 400；不存在或已删除时返回 404。未登录 401；没有权限 403。失败时 data 为 null。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为商品", content = @Content(schema = @Schema(implementation = ApiResult.class))),
             @ApiResponse(responseCode = "400", description = "缺少 id，或 id 不是数字", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
+            @ApiResponse(responseCode = "401", description = "请先登录", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
+            @ApiResponse(responseCode = "403", description = "没有权限执行此操作", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
             @ApiResponse(responseCode = "404", description = "商品不存在或已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
     })
+    @RequirePermission("product:get")
     @GetMapping("/get")
     public ApiResult<Product> get(
             @Parameter(description = "商品 id", required = true, example = "1")
@@ -126,12 +137,15 @@ public class ProductController {
      * @param request 请求体
      * @return 统一返回体，data 为新建后的商品，含 id
      */
-    @Operation(summary = "新增商品", description = "提交 categoryId、name、price、stock、status。status 不传时默认 1。成功 code=200，data 为带 id 的完整商品。")
+    @Operation(summary = "新增商品", description = "需要登录，且需要权限 product:create。提交 categoryId、name、price、stock、status。status 不传时默认 1。成功 code=200，data 为带 id 的完整商品。未登录 401；没有权限 403。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为新建商品", content = @Content(schema = @Schema(implementation = ApiResult.class))),
             @ApiResponse(responseCode = "400", description = "字段校验失败，例如商品名为空、价格小于 0、状态不是 0 或 1", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
+            @ApiResponse(responseCode = "401", description = "请先登录", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
+            @ApiResponse(responseCode = "403", description = "没有权限执行此操作", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
             @ApiResponse(responseCode = "404", description = "分类不存在或已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
     })
+    @RequirePermission("product:create")
     @PostMapping("/create")
     public ApiResult<Product> create(@Valid @RequestBody ProductCreateRequest request) {
         return ApiResult.ok(productService.create(request));
@@ -149,12 +163,15 @@ public class ProductController {
      * @param request 请求体
      * @return 统一返回体，data 为更新后的完整商品
      */
-    @Operation(summary = "修改商品", description = "用 POST 提交，不用 PUT。校验与新增相同。成功时 data 为更新后的完整商品。商品或分类不存在、已删除时返回 404。")
+    @Operation(summary = "修改商品", description = "需要登录，且需要权限 product:update。用 POST 提交，不用 PUT。校验与新增相同。成功时 data 为更新后的完整商品。未登录 401；没有权限 403；商品或分类不存在、已删除时返回 404。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为更新后的商品", content = @Content(schema = @Schema(implementation = ApiResult.class))),
             @ApiResponse(responseCode = "400", description = "字段校验失败", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
+            @ApiResponse(responseCode = "401", description = "请先登录", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
+            @ApiResponse(responseCode = "403", description = "没有权限执行此操作", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
             @ApiResponse(responseCode = "404", description = "商品或分类不存在、已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
     })
+    @RequirePermission("product:update")
     @PostMapping("/update")
     public ApiResult<Product> update(@Valid @RequestBody ProductUpdateRequest request) {
         return ApiResult.ok(productService.update(request));
@@ -172,12 +189,15 @@ public class ProductController {
      * @param request 请求体，包含 id
      * @return 统一返回体
      */
-    @Operation(summary = "删除商品", description = "用 POST 提交，不用 DELETE 方法。请求体只需要 id。成功 code=200，message 为「商品已删除」，data 里有被删 id。id 不存在或已经删除时返回 404。")
+    @Operation(summary = "删除商品", description = "需要登录，且需要权限 product:delete。用 POST 提交，不用 DELETE 方法。请求体只需要 id。成功 code=200，message 为「商品已删除」，data 里有被删 id。未登录 401；没有权限 403；id 不存在或已经删除时返回 404。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为删除结果", content = @Content(schema = @Schema(implementation = ApiResult.class))),
             @ApiResponse(responseCode = "400", description = "id 为空", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
+            @ApiResponse(responseCode = "401", description = "请先登录", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
+            @ApiResponse(responseCode = "403", description = "没有权限执行此操作", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
             @ApiResponse(responseCode = "404", description = "商品不存在或已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
     })
+    @RequirePermission("product:delete")
     @PostMapping("/delete")
     public ApiResult<ProductDeleteResult> delete(@Valid @RequestBody ProductDeleteRequest request) {
         Long deletedId = productService.delete(request.getId());

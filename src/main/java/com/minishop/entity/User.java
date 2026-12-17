@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
  * 实体写成 @TableName("`user`")，让生成的 SQL 也带上反引号。
  * <p>
  * password 字段存的是 BCrypt 哈希，不是用户输入的明文。接口返回时不要把这个字段带回前端。
- * 这一步不做角色和菜单，实体里也不加角色字段。
+ * 角色不写在 user 表上，而是通过 user_role 关联。这个实体仍然只描述登录账号本身。
  */
 @Data
 @Schema(description = "登录用户")

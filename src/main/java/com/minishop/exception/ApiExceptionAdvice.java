@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  * 没有它的话，找不到分类会变成默认的 500，页面也看不到中文 message。
  * <p>
  * 现在失败响应也走 { code, message, data }：
- * HTTP 状态仍是 400 / 404 / 500，JSON 里的 code 和 HTTP 状态对应，data 为 null。
+ * HTTP 状态仍是 400 / 401 / 403 / 404 / 500，JSON 里的 code 和 HTTP 状态对应，data 为 null。
  * 这样前端拦截器只要看 code，不必再解析 Spring 默认的 error、path、timestamp。
  * <p>
  * 按 id 查询、修改、删除分类时找不到分类，都会抛 CategoryNotFoundException，这里统一转成 404。
@@ -183,6 +183,20 @@ public class ApiExceptionAdvice {
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public ApiResult<Void> handleUnauthorized(UnauthorizedException ex) {
         return ApiResult.fail(401, ex.getMessage());
+    }
+
+    /**
+     * 已登录但没有权限时返回 403。
+     * JSON 例如：{"code":403,"message":"没有权限执行此操作","data":null}
+     * 权限拦截器多数情况下会自己写这个响应；业务代码如果再抛 ForbiddenException，也走这里。
+     *
+     * @param ex 无权限异常
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(ForbiddenException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ApiResult<Void> handleForbidden(ForbiddenException ex) {
+        return ApiResult.fail(403, ex.getMessage());
     }
 
     /**

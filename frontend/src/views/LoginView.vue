@@ -30,7 +30,10 @@ async function onSubmit() {
       <p class="mb-3 text-[19px] text-mute max-[760px]:text-[15px]">miniShop</p>
       <h1 class="m-0 text-[48px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink max-[760px]:text-[36px]">登录</h1>
       <p class="mx-auto mt-4 mb-0 max-w-[22em] text-[18px] leading-relaxed text-mute max-[760px]:text-[16px]">
-        登录后可以管理分类和商品。
+        登录后可以查看分类和商品。有写权限的账号才能新增、修改、删除。
+      </p>
+      <p class="mx-auto mt-3 mb-0 max-w-[26em] text-[14px] leading-relaxed text-mute">
+        管理员 admin / admin123。只读访客 viewer / viewer123。
       </p>
     </section>
 

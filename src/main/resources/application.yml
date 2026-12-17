@@ -17,6 +17,7 @@ server:
   #   POST http://localhost:8080/api/auth/login  JSON：{"username":"admin","password":"..."}
   #   GET  http://localhost:8080/api/auth/me  请求头 Authorization: Bearer <token>
   # 分类、商品接口都需要登录，列表也一样。未登录返回 code=401。
+  # 登录后 /api/auth/me 会返回 roles、permissions。分类、商品接口再按权限拦截，无权限返回 code=403。
   # 分类接口约定：查询用 GET，提交用 POST，不用 PUT / DELETE。
   #   GET  http://localhost:8080/api/categories/list
   #   GET  http://localhost:8080/api/categories/get?id=3

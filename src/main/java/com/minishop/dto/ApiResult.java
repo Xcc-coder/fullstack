@@ -32,9 +32,9 @@ public class ApiResult<T> {
     public static final int SUCCESS_CODE = 200;
 
     /**
-     * 业务码。成功 200；失败常见为 400、404、500。
+     * 业务码。成功 200；失败常见为 400、401、403、404、500。
      */
-    @Schema(description = "业务码。成功固定 200；失败用 400、401、404、500 等", example = "200")
+    @Schema(description = "业务码。成功固定 200；失败用 400、401、403、404、500 等", example = "200")
     private Integer code;
 
     /**

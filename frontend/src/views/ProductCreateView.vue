@@ -3,11 +3,20 @@
 // 调用 GET /api/products/list、GET /api/products/get、GET /api/categories/list、
 // POST /api/products/create、POST /api/products/update、POST /api/products/delete。
 // 列表按页显示。分类下拉仍用全量分类列表。
-import { onMounted, reactive, watch } from 'vue'
+// 按钮按登录后的权限显示：只读账号看不到修改、删除和提交。
+import { computed, onMounted, reactive, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProductStore } from '../stores/product.js'
+import { useAuthStore } from '../stores/auth.js'
 
 const store = useProductStore()
+const auth = useAuthStore()
+const canList = computed(() => auth.hasPermission('product:list'))
+const canGet = computed(() => auth.hasPermission('product:get'))
+const canCreate = computed(() => auth.hasPermission('product:create'))
+const canUpdate = computed(() => auth.hasPermission('product:update'))
+const canDelete = computed(() => auth.hasPermission('product:delete'))
+const canListCategories = computed(() => auth.hasPermission('category:list'))
 const {
   categories,
   categoriesLoading,
@@ -132,8 +141,13 @@ watch(filterCategoryId, () => {
 })
 
 onMounted(async () => {
-  await store.loadCategories()
-  await store.loadList()
+  // 分类下拉需要 category:list。没有这个权限时，商品页仍可看列表，只是筛选项会提示分类没能载入。
+  if (canListCategories.value) {
+    await store.loadCategories()
+  }
+  if (canList.value) {
+    await store.loadList()
+  }
 })
 </script>
 
@@ -143,7 +157,7 @@ onMounted(async () => {
       <p class="mb-3 text-[19px] text-mute max-[760px]:text-[15px]">miniShop</p>
       <h1 class="m-0 text-[48px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink max-[760px]:text-[36px]">商品</h1>
       <p class="mx-auto mt-4 mb-0 max-w-[26em] text-[18px] leading-relaxed text-mute max-[760px]:text-[16px]">
-        查看商品详情，新增、修改或删除。
+        查看商品详情。有对应权限时，才显示新增、修改、删除。
       </p>
     </section>
 
@@ -152,7 +166,7 @@ onMounted(async () => {
 
       <div v-if="lastError" class="mb-8 text-center">
         <p class="m-0 text-[15px] text-danger">
-          操作没有完成
+          {{ lastErrorStatus === 403 ? '当前角色不能做这个操作' : '操作没有完成' }}
           <span v-if="lastErrorStatus !== null">（HTTP {{ lastErrorStatus }}）</span>
           ：{{ lastError }}
         </p>
@@ -164,6 +178,7 @@ onMounted(async () => {
           <div class="mb-5 flex items-end justify-between gap-4 max-[760px]:flex-col max-[760px]:items-stretch">
             <h2 class="m-0 text-[28px] font-semibold tracking-tight max-[760px]:text-[24px]">全部商品</h2>
             <button
+              v-if="canList"
               class="h-10 shrink-0 cursor-pointer rounded-full border-0 bg-[#e8e8ed] px-5 text-[14px] text-ink disabled:cursor-not-allowed disabled:opacity-40"
               type="button"
               :disabled="listLoading"
@@ -173,6 +188,12 @@ onMounted(async () => {
             </button>
           </div>
 
+          <div v-if="!canList" class="rounded-[28px] bg-white px-8 py-20 text-center">
+            <p class="m-0 text-[21px] font-semibold text-ink">不能查看商品列表</p>
+            <p class="mx-auto mt-2 mb-0 max-w-[26em] text-[15px] text-mute">当前角色没有 product:list 权限。可以到「权限」页查看自己有哪些权限。</p>
+          </div>
+
+          <template v-else>
           <label class="mb-2 block text-[13px] text-mute" for="filter-category">按分类筛选</label>
           <select
             id="filter-category"
@@ -197,7 +218,9 @@ onMounted(async () => {
 
           <div v-else-if="isEmpty" class="rounded-[28px] bg-white px-8 py-20 text-center">
             <p class="m-0 text-[21px] font-semibold text-ink">还没有商品</p>
-            <p class="mx-auto mt-2 mb-0 max-w-[24em] text-[15px] text-mute">在右侧填写后提交，新增成功会出现在这里。</p>
+            <p class="mx-auto mt-2 mb-0 max-w-[24em] text-[15px] text-mute">
+              {{ canCreate ? '在右侧填写后提交，新增成功会出现在这里。' : '当前角色只能查看，不能新增商品。' }}
+            </p>
           </div>
 
           <ul v-else class="m-0 flex list-none flex-col gap-4 p-0">
@@ -216,6 +239,7 @@ onMounted(async () => {
                 </div>
                 <div class="flex shrink-0 gap-2 max-[760px]:w-full">
                   <button
+                    v-if="canGet"
                     class="h-10 min-w-[72px] flex-1 cursor-pointer rounded-full border-0 bg-[#e8e8ed] px-4 text-[14px] text-ink"
                     type="button"
                     @click="onView(item)"
@@ -223,6 +247,7 @@ onMounted(async () => {
                     查看
                   </button>
                   <button
+                    v-if="canUpdate"
                     class="h-10 min-w-[72px] flex-1 cursor-pointer rounded-full border-0 bg-ink px-4 text-[14px] text-white"
                     type="button"
                     @click="onEdit(item)"
@@ -230,6 +255,7 @@ onMounted(async () => {
                     修改
                   </button>
                   <button
+                    v-if="canDelete"
                     class="h-10 min-w-[76px] flex-1 cursor-pointer rounded-full border border-[#f0c7c7] bg-[#fff5f5] px-4 text-[14px] text-danger disabled:cursor-not-allowed disabled:opacity-40"
                     type="button"
                     :disabled="saving"
@@ -268,10 +294,11 @@ onMounted(async () => {
               </button>
             </div>
           </div>
+          </template>
         </section>
 
         <aside class="flex min-w-0 flex-col gap-6">
-          <section id="product-detail" class="min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
+          <section v-if="canGet" id="product-detail" class="min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
             <h2 class="m-0 text-[24px] font-semibold tracking-tight">商品详情</h2>
             <p class="mt-2 mb-6 text-[15px] leading-relaxed text-mute">点列表里的「查看」，这里会显示名称、分类、价格、库存、状态和时间。</p>
 
@@ -308,7 +335,7 @@ onMounted(async () => {
             </div>
           </section>
 
-          <section class="min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
+          <section v-if="canCreate || (editing && canUpdate)" class="min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
             <h2 class="m-0 text-[24px] font-semibold tracking-tight">{{ editing ? '修改商品' : '新增商品' }}</h2>
             <p class="mt-2 mb-6 text-[15px] leading-relaxed text-mute">
               {{ editing ? '表单已带出当前值，改完后保存。' : '选择分类，填写名称、价格和库存后提交。' }}
@@ -370,6 +397,7 @@ onMounted(async () => {
 
               <div class="flex flex-wrap gap-2">
                 <button
+                  v-if="editing ? canUpdate : canCreate"
                   class="h-11 min-w-[120px] flex-1 cursor-pointer rounded-full border-0 bg-brand px-5 text-[15px] text-white disabled:cursor-not-allowed disabled:opacity-40"
                   type="submit"
                   :disabled="saving"

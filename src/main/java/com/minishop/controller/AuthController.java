@@ -49,10 +49,10 @@ public class AuthController {
      * Body：{"username":"admin","password":"..."}
      *
      * @param request 登录名和密码
-     * @return 统一返回体，data 里有 token 和 username
+     * @return 统一返回体，data 里有 token、username、roles、permissions
      */
     @SecurityRequirements
-    @Operation(summary = "登录", description = "提交 username 和 password。成功 code=200，data 含 token 和 username。用户名或密码为空返回 400；校验失败返回 401，message 为「用户名或密码错误」。")
+    @Operation(summary = "登录", description = "提交 username 和 password。成功 code=200，data 含 token、username、roles、permissions。用户名或密码为空返回 400；校验失败返回 401，message 为「用户名或密码错误」。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "登录成功", content = @Content(schema = @Schema(implementation = ApiResult.class))),
             @ApiResponse(responseCode = "400", description = "用户名或密码为空", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
@@ -69,9 +69,9 @@ public class AuthController {
      * 请求头需要 Authorization: Bearer token
      *
      * @param request 用来读取拦截器放入的用户名
-     * @return 统一返回体，data 含 username
+     * @return 统一返回体，data 含 username、roles、permissions
      */
-    @Operation(summary = "当前用户", description = "需要登录。成功时 data.username 为当前登录名。未登录返回 401。")
+    @Operation(summary = "当前用户", description = "需要登录。成功时 data 含 username、roles、permissions。未登录返回 401。刷新页面后前端用这个接口恢复角色和权限。")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "已登录", content = @Content(schema = @Schema(implementation = ApiResult.class))),

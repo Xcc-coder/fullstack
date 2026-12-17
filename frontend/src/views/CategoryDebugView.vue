@@ -1,12 +1,15 @@
 <script setup>
 // 分类调试首页。数据来自 Pinia，请求来自 axios 封装。
-// 这一版只改视觉和布局，列表 / 详情 / 新增 / 修改 / 删除的调用保持原样。
-import { onMounted, ref, watch } from 'vue'
+// 按钮按登录后的权限显示：没有 category:delete 就看不到删除，避免只读账号误点。
+// 即使有人绕过页面直接调接口，后端仍会返回 403。
+import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useLocalStorage } from '@vueuse/core'
 import { useCategoryStore } from '../stores/category.js'
+import { useAuthStore } from '../stores/auth.js'
 
 const store = useCategoryStore()
+const auth = useAuthStore()
 const {
   categories,
   selected,
@@ -21,6 +24,13 @@ const {
   lastErrorBody,
   isEmpty,
 } = storeToRefs(store)
+
+// 和后端 @RequirePermission 使用同一套编码。
+const canList = computed(() => auth.hasPermission('category:list'))
+const canGet = computed(() => auth.hasPermission('category:get'))
+const canCreate = computed(() => auth.hasPermission('category:create'))
+const canUpdate = computed(() => auth.hasPermission('category:update'))
+const canDelete = computed(() => auth.hasPermission('category:delete'))
 
 // 记住上次查询的 id，刷新页面后还在。这是 @vueuse/core 的本地存储，不发请求。
 const queryId = useLocalStorage('minishop-last-category-id', '')
@@ -76,7 +86,10 @@ async function onDelete(id) {
 }
 
 onMounted(() => {
-  store.loadList()
+  // 没有列表权限时不要发请求，页面直接提示，避免一进来就出现 403。
+  if (canList.value) {
+    store.loadList()
+  }
 })
 </script>
 
@@ -87,7 +100,7 @@ onMounted(() => {
       <p class="mb-3 text-[19px] text-mute max-[760px]:text-[15px]">miniShop</p>
       <h1 class="m-0 text-[56px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink max-[760px]:text-[40px]">商品分类</h1>
       <p class="mx-auto mt-4 mb-0 max-w-[28em] text-[19px] leading-relaxed text-mute max-[760px]:text-[16px]">
-        浏览现有分类，或新增、修改、删除。
+        浏览现有分类。有对应权限时，才显示新增、修改、删除。
       </p>
     </section>
 
@@ -96,7 +109,7 @@ onMounted(() => {
 
       <div v-if="lastError" class="mb-8 text-center">
         <p class="m-0 text-[15px] text-danger">
-          操作没有完成
+          {{ lastErrorStatus === 403 ? '当前角色不能做这个操作' : '操作没有完成' }}
           <span v-if="lastErrorStatus !== null">（HTTP {{ lastErrorStatus }}）</span>
           ：{{ lastError }}
         </p>
@@ -109,6 +122,7 @@ onMounted(() => {
           <div class="mb-5 flex items-end justify-between gap-4">
             <h2 class="m-0 text-[28px] font-semibold tracking-tight max-[760px]:text-[24px]">全部分类</h2>
             <button
+              v-if="canList"
               class="h-10 shrink-0 cursor-pointer rounded-full border-0 bg-[#e8e8ed] px-5 text-[14px] text-ink disabled:cursor-not-allowed disabled:opacity-40"
               type="button"
               :disabled="listLoading"
@@ -118,7 +132,12 @@ onMounted(() => {
             </button>
           </div>
 
-          <div v-if="listLoading" class="rounded-[28px] bg-white px-8 py-20 text-center">
+          <div v-if="!canList" class="rounded-[28px] bg-white px-8 py-20 text-center">
+            <p class="m-0 text-[21px] font-semibold text-ink">不能查看分类列表</p>
+            <p class="mx-auto mt-2 mb-0 max-w-[26em] text-[15px] text-mute">当前角色没有 category:list 权限。可以到「权限」页查看自己有哪些权限。</p>
+          </div>
+
+          <div v-else-if="listLoading" class="rounded-[28px] bg-white px-8 py-20 text-center">
             <div class="mx-auto mb-4 h-8 w-8 animate-pulse rounded-full bg-[#e8e8ed]"></div>
             <p class="m-0 text-[17px] text-mute">正在载入分类…</p>
           </div>
@@ -130,7 +149,9 @@ onMounted(() => {
 
           <div v-else-if="isEmpty" class="rounded-[28px] bg-white px-8 py-20 text-center">
             <p class="m-0 text-[21px] font-semibold text-ink">还没有分类</p>
-            <p class="mx-auto mt-2 mb-0 max-w-[24em] text-[15px] text-mute">在右侧写一个名称，新增后会出现在这里。</p>
+            <p class="mx-auto mt-2 mb-0 max-w-[24em] text-[15px] text-mute">
+              {{ canCreate ? '在右侧写一个名称，新增后会出现在这里。' : '当前角色只能查看，不能新增分类。' }}
+            </p>
           </div>
 
           <ul v-else class="m-0 flex list-none flex-col gap-4 p-0">
@@ -144,13 +165,15 @@ onMounted(() => {
                 <button
                   class="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left"
                   type="button"
-                  @click="store.loadDetail(item.id)"
+                  :disabled="!canGet"
+                  @click="canGet && store.loadDetail(item.id)"
                 >
                   <div class="truncate text-[22px] font-semibold tracking-tight text-ink">{{ item.name }}</div>
                   <div class="mt-1.5 text-[13px] text-mute">编号 {{ item.id }} · {{ item.updatedAt || '尚无更新时间' }}</div>
                 </button>
                 <div class="flex shrink-0 gap-2 max-[760px]:w-full">
                   <button
+                    v-if="canGet"
                     class="h-10 min-w-[76px] flex-1 cursor-pointer rounded-full border-0 bg-ink px-4 text-[14px] text-white max-[760px]:flex-1"
                     type="button"
                     @click="store.loadDetail(item.id)"
@@ -158,6 +181,7 @@ onMounted(() => {
                     查看
                   </button>
                   <button
+                    v-if="canDelete"
                     class="h-10 min-w-[76px] flex-1 cursor-pointer rounded-full border border-[#f0c7c7] bg-[#fff5f5] px-4 text-[14px] text-danger disabled:cursor-not-allowed disabled:opacity-40"
                     type="button"
                     :disabled="saving"
@@ -172,7 +196,7 @@ onMounted(() => {
         </section>
 
         <aside class="flex min-w-0 flex-col gap-6">
-          <section class="min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
+          <section v-if="canCreate" class="min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
             <h2 class="m-0 text-[24px] font-semibold tracking-tight">新增分类</h2>
             <p class="mt-2 mb-6 text-[15px] leading-relaxed text-mute">写一个名称即可。空白或超过 50 个字时，页面会提示原因。</p>
             <label class="mb-2 block text-[13px] text-mute" for="create-name">分类名</label>
@@ -194,7 +218,7 @@ onMounted(() => {
             </button>
           </section>
 
-          <section class="min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
+          <section v-if="canGet" class="min-w-0 overflow-visible rounded-[28px] bg-white px-7 py-8 max-[760px]:px-5">
             <h2 class="m-0 text-[24px] font-semibold tracking-tight">分类详情</h2>
             <p class="mt-2 mb-6 text-[15px] leading-relaxed text-mute">输入编号查看一条分类。找不到时会给出说明。</p>
 
@@ -240,15 +264,18 @@ onMounted(() => {
                 <dt class="text-mute">状态</dt>
                 <dd class="m-0">{{ selected.deleted === 0 ? '未删除' : '已删除' }}</dd>
               </dl>
-              <label class="mb-2 block text-[13px] text-mute" for="edit-name">修改名称</label>
-              <input
-                id="edit-name"
-                v-model="editName"
-                class="mb-5 block h-12 w-full rounded-2xl border border-line bg-[#fbfbfd] px-4 text-[17px] text-ink outline-none focus:border-brand"
-                maxlength="50"
-              />
-              <div class="flex flex-wrap gap-2">
+              <template v-if="canUpdate">
+                <label class="mb-2 block text-[13px] text-mute" for="edit-name">修改名称</label>
+                <input
+                  id="edit-name"
+                  v-model="editName"
+                  class="mb-5 block h-12 w-full rounded-2xl border border-line bg-[#fbfbfd] px-4 text-[17px] text-ink outline-none focus:border-brand"
+                  maxlength="50"
+                />
+              </template>
+              <div v-if="canUpdate || canDelete" class="flex flex-wrap gap-2">
                 <button
+                  v-if="canUpdate"
                   class="h-11 min-w-[120px] flex-1 cursor-pointer rounded-full border-0 bg-brand px-5 text-[15px] text-white disabled:cursor-not-allowed disabled:opacity-40"
                   type="button"
                   :disabled="saving"
@@ -257,6 +284,7 @@ onMounted(() => {
                   保存修改
                 </button>
                 <button
+                  v-if="canDelete"
                   class="h-11 min-w-[120px] flex-1 cursor-pointer rounded-full border border-[#f0c7c7] bg-[#fff5f5] px-5 text-[15px] text-danger disabled:cursor-not-allowed disabled:opacity-40"
                   type="button"
                   :disabled="saving"
@@ -265,6 +293,7 @@ onMounted(() => {
                   删除
                 </button>
               </div>
+              <p v-if="!canUpdate && !canDelete" class="mt-0 mb-0 text-[15px] text-mute">当前角色只能查看这条分类，不能修改或删除。</p>
             </div>
           </section>
         </aside>

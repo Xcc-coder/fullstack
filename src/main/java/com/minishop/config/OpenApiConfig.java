@@ -38,6 +38,10 @@ public class OpenApiConfig {
                                 + "当前包含健康检查、登录、分类 list / get / create / update / delete，以及商品 list / get / create / update / delete。"
                                 + "商品列表分页：page 从 1 开始，size 默认 10，最大 50；data 为 records / total / page / size。分类列表仍返回全量。"
                                 + "分类和商品接口，包括列表，都需要登录。请求头带 Authorization: Bearer token。"
+                                + "登录后 GET /api/auth/me 会返回 roles 和 permissions。"
+                                + "分类、商品接口按权限拦截：没有对应权限时 HTTP 和业务码都是 403，message 为「没有权限执行此操作」。"
+                                + "读接口也挂了权限：category:list / category:get / product:list / product:get。"
+                                + "写接口分别是 create / update / delete。"
                                 + "文档页 /doc.html 和 /v3/api-docs 不走这套包装，也不要求登录。"))
                 .components(new Components().addSecuritySchemes("bearerAuth",
                         new SecurityScheme()

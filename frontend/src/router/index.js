@@ -1,11 +1,13 @@
 /**
  * 路由表。
  * /login 是登录页。
- * / 是分类页，/products 是商品页。未登录会先被带到登录页。
+ * / 是分类页，/products 是商品页，/access 是当前角色权限调试页。
+ * 未登录会先被带到登录页。
  */
 import { createRouter, createWebHistory } from 'vue-router'
 import CategoryDebugView from '../views/CategoryDebugView.vue'
 import ProductCreateView from '../views/ProductCreateView.vue'
+import AccessDebugView from '../views/AccessDebugView.vue'
 import LoginView from '../views/LoginView.vue'
 import { useAuthStore } from '../stores/auth.js'
 
@@ -32,11 +34,17 @@ const router = createRouter({
       // 商品页：分页列表、详情、新增、修改、删除都在这里。需要登录。
       component: ProductCreateView,
     },
+    {
+      path: '/access',
+      name: 'access-debug',
+      // 当前角色和权限。登录后即可打开，方便对照 admin 和 viewer 的差别。
+      component: AccessDebugView,
+    },
   ],
 })
 
 // 进入页面前检查登录态。
-// 没有 token 就去登录页。有 token 但还没用户名时，先请求 /api/auth/me。
+// 没有 token 就去登录页。有 token 时，刷新后还没拉过 /me，就先请求一次，把角色和权限补齐。
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   if (to.meta.public) {
@@ -48,13 +56,26 @@ router.beforeEach(async (to) => {
   if (!auth.isLoggedIn) {
     return '/login'
   }
-  if (!auth.username) {
+  if (!auth.meLoaded) {
     try {
       await auth.loadMe()
     } catch {
       auth.clearSession()
       return '/login'
     }
+  }
+  // 打开分类页但没有列表权限时，转到还能看的页面，避免一进来就空白或 403。
+  if (to.path === '/' && !auth.hasPermission('category:list')) {
+    if (auth.hasPermission('product:list')) {
+      return '/products'
+    }
+    return '/access'
+  }
+  if (to.path === '/products' && !auth.hasPermission('product:list')) {
+    if (auth.hasPermission('category:list')) {
+      return '/'
+    }
+    return '/access'
   }
   return true
 })

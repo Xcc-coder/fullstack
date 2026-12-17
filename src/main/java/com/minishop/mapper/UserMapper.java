@@ -12,5 +12,5 @@ import org.apache.ibatis.annotations.Mapper;
  */
 @Mapper
 public interface UserMapper extends BaseMapper<User> {
-    // 登录按用户名查询用 selectOne。这一步不做用户增删改接口。
+    // 登录和 /api/auth/me 按用户名查询用 selectOne。这一步不做用户增删改接口。
 }

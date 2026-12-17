@@ -5,8 +5,9 @@
  * GET  /api/auth/me     需要 token
  *
  * 拦截器成功时返回 data：
- * 登录成功是 { token, username }
- * 当前用户是 { username }
+ * 登录成功是 { token, username, roles, permissions }
+ * 当前用户是 { username, roles, permissions }
+ * roles、permissions 都是 { code, name } 数组。
  */
 import http from './http.js'
 
@@ -21,7 +22,7 @@ export function login(username, password) {
 }
 
 /**
- * 读取当前登录用户。刷新页面后用它恢复顶栏用户名。
+ * 读取当前登录用户、角色和权限。刷新页面后用它恢复顶栏和按钮。
  */
 export function fetchMe() {
   return http.get('/auth/me')

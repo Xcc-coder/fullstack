@@ -3,12 +3,17 @@ package com.minishop.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 登录成功后放在统一返回体 data 里的对象。
  * <p>
  * token 给后续请求放进 Authorization 头。
  * username 给页面顶栏显示。
- * 不返回密码，也不返回用户 id 以外的敏感字段。这一步前端只需要 token 和 username。
+ * roles、permissions 让登录成功后立刻知道当前能做什么。
+ * 刷新页面后仍以 GET /api/auth/me 为准，避免只靠登录那一次的结果。
+ * 不返回密码。
  */
 @Data
 @Schema(description = "登录成功结果")
@@ -25,4 +30,16 @@ public class LoginResult {
      */
     @Schema(description = "登录名", example = "admin")
     private String username;
+
+    /**
+     * 当前角色。
+     */
+    @Schema(description = "当前角色列表")
+    private List<RoleView> roles = new ArrayList<>();
+
+    /**
+     * 当前权限。
+     */
+    @Schema(description = "当前权限列表")
+    private List<PermissionView> permissions = new ArrayList<>();
 }

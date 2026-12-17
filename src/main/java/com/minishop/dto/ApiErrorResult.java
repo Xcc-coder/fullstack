@@ -14,9 +14,9 @@ import lombok.Data;
 public class ApiErrorResult {
 
     /**
-     * 失败业务码，400 或 404 等。
+     * 失败业务码，400、401、403 或 404 等。
      */
-    @Schema(description = "失败业务码，与 HTTP 状态对应", example = "404")
+    @Schema(description = "失败业务码，与 HTTP 状态对应", example = "403")
     private Integer code;
 
     /**
