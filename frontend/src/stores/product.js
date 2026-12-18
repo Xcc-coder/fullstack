@@ -2,7 +2,8 @@
  * 商品页的 Pinia 仓库。
  * 分类下拉、商品列表、筛选、提交状态和错误信息放这里。
  * axios 拦截器已经按统一返回体取出 data。
- * 商品列表的 data 是 { records, total, page, size }，这里把 records 放进 products。
+ * 商品列表的 data 是 { records, total, page, size, fromCache }，这里把 records 放进 products。
+ * fromCache 记下来给页面显示「缓存」或「数据库」。
  * 失败时拦截器会抛出带 message 的错误，页面直接显示这句说明。
  */
 import { defineStore } from 'pinia'
@@ -27,6 +28,8 @@ export const useProductStore = defineStore('product', () => {
   const size = ref(10)
   // 符合当前筛选条件的总条数，不是当前页条数。
   const total = ref(0)
+  // 本次列表是否来自 Redis。null 表示还没拉过列表。
+  const fromCache = ref(null)
 
   const saving = ref(false)
   const created = ref(null)
@@ -132,6 +135,8 @@ export const useProductStore = defineStore('product', () => {
           size.value = Number(data.size)
         }
         products.value = records
+        // 后端 fromCache=true 表示这次命中 Redis；false 表示刚查过数据库。
+        fromCache.value = data && data.fromCache === true
         // 删除或筛选后，当前页可能已经空了。空了就回到上一页。
         if (records.length === 0 && page.value > 1) {
           page.value -= 1
@@ -142,6 +147,7 @@ export const useProductStore = defineStore('product', () => {
     } catch (error) {
       products.value = []
       total.value = 0
+      fromCache.value = null
       listError.value = error.message || '商品列表加载失败'
       captureError(error)
     } finally {
@@ -276,6 +282,7 @@ export const useProductStore = defineStore('product', () => {
     page,
     size,
     total,
+    fromCache,
     pageCount,
     hasPrev,
     hasNext,

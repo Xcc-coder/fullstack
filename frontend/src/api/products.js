@@ -3,7 +3,8 @@
  * 当前封装列表、详情、新增、修改、删除。
  * 后端返回 { code, message, data }。拦截器在 code=200 时把 data 交给调用方。
  * 所以 get / create / update 拿到的仍是商品对象。
- * 商品列表的 data 是 { records, total, page, size }，页面读 data.records。
+ * 商品列表的 data 是 { records, total, page, size, fromCache }，页面读 data.records。
+ * fromCache 为 true 表示这次来自 Redis，false 表示刚查过数据库。
  *
  * GET  /api/products/list?page=1&size=10
  * GET  /api/products/list?categoryId=&page=&size=
@@ -20,7 +21,7 @@ import http from './http.js'
  * 分页查询未删除商品列表。
  * categoryId 为空时不带这个参数。
  * page 从 1 开始；size 默认 10。
- * 拦截器取出 data 后，返回值是 { records, total, page, size }。
+ * 拦截器取出 data 后，返回值是 { records, total, page, size, fromCache }。
  *
  * @param {string|number|null|undefined} categoryId 可选分类筛选
  * @param {number} page 页码，从 1 开始

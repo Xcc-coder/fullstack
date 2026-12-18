@@ -73,6 +73,9 @@ public class ProductController {
      * <p>
      * categoryId、status 可选。page 从 1 开始，不传默认 1。size 不传默认 10，最大 50。
      * 没有数据时 data.records 为 []，total 为 0。
+     * 同一组 page、size、categoryId、status 会先查 Redis。命中时 data.fromCache 为 true；
+     * 未命中查库并写入缓存，fromCache 为 false。缓存 TTL 5 分钟。
+     * 新增、修改、删除成功后会清掉商品列表相关缓存。
      *
      * @param categoryId 可选，按分类筛选
      * @param status     可选，按上下架筛选
@@ -80,9 +83,9 @@ public class ProductController {
      * @param size       每页条数，默认 10，最大 50
      * @return 统一返回体，data 为分页结果
      */
-    @Operation(summary = "商品列表", description = "需要登录，且需要权限 product:list。成功 code=200。data 为 { records, total, page, size }。page 从 1 开始，默认 1；size 默认 10，最大 50。categoryId、status 可选。没有数据时 records 为 []。未登录 401；没有权限 403。")
+    @Operation(summary = "商品列表", description = "需要登录，且需要权限 product:list。成功 code=200。data 为 { records, total, page, size, fromCache }。page 从 1 开始，默认 1；size 默认 10，最大 50。categoryId、status 可选。没有数据时 records 为 []。同一组查询参数会先读 Redis：命中时 fromCache=true；未命中查库后写入缓存，TTL 5 分钟，fromCache=false。新增、修改、删除成功后会清掉商品列表缓存。未登录 401；没有权限 403。")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为分页结果", content = @Content(schema = @Schema(implementation = ApiResult.class))),
+            @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为分页结果，含 fromCache", content = @Content(schema = @Schema(implementation = ApiResult.class))),
             @ApiResponse(responseCode = "400", description = "page 小于 1，或 size 不在 1 到 50", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
             @ApiResponse(responseCode = "401", description = "请先登录", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
             @ApiResponse(responseCode = "403", description = "没有权限执行此操作", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
@@ -137,7 +140,7 @@ public class ProductController {
      * @param request 请求体
      * @return 统一返回体，data 为新建后的商品，含 id
      */
-    @Operation(summary = "新增商品", description = "需要登录，且需要权限 product:create。提交 categoryId、name、price、stock、status。status 不传时默认 1。成功 code=200，data 为带 id 的完整商品。未登录 401；没有权限 403。")
+    @Operation(summary = "新增商品", description = "需要登录，且需要权限 product:create。提交 categoryId、name、price、stock、status。status 不传时默认 1。成功 code=200，data 为带 id 的完整商品，并清理商品列表 Redis 缓存。未登录 401；没有权限 403。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为新建商品", content = @Content(schema = @Schema(implementation = ApiResult.class))),
             @ApiResponse(responseCode = "400", description = "字段校验失败，例如商品名为空、价格小于 0、状态不是 0 或 1", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
@@ -163,7 +166,7 @@ public class ProductController {
      * @param request 请求体
      * @return 统一返回体，data 为更新后的完整商品
      */
-    @Operation(summary = "修改商品", description = "需要登录，且需要权限 product:update。用 POST 提交，不用 PUT。校验与新增相同。成功时 data 为更新后的完整商品。未登录 401；没有权限 403；商品或分类不存在、已删除时返回 404。")
+    @Operation(summary = "修改商品", description = "需要登录，且需要权限 product:update。用 POST 提交，不用 PUT。校验与新增相同。成功时 data 为更新后的完整商品，并清理商品列表 Redis 缓存。未登录 401；没有权限 403；商品或分类不存在、已删除时返回 404。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为更新后的商品", content = @Content(schema = @Schema(implementation = ApiResult.class))),
             @ApiResponse(responseCode = "400", description = "字段校验失败", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
@@ -189,7 +192,7 @@ public class ProductController {
      * @param request 请求体，包含 id
      * @return 统一返回体
      */
-    @Operation(summary = "删除商品", description = "需要登录，且需要权限 product:delete。用 POST 提交，不用 DELETE 方法。请求体只需要 id。成功 code=200，message 为「商品已删除」，data 里有被删 id。未登录 401；没有权限 403；id 不存在或已经删除时返回 404。")
+    @Operation(summary = "删除商品", description = "需要登录，且需要权限 product:delete。用 POST 提交，不用 DELETE 方法。请求体只需要 id。成功 code=200，message 为「商品已删除」，data 里有被删 id，并清理商品列表 Redis 缓存。未登录 401；没有权限 403；id 不存在或已经删除时返回 404。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为删除结果", content = @Content(schema = @Schema(implementation = ApiResult.class))),
             @ApiResponse(responseCode = "400", description = "id 为空", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),

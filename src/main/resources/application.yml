@@ -6,8 +6,11 @@
 # 1. 启动类已经打开数据源和 MyBatis Plus，下面的 MySQL 配置会在启动时真正生效。
 # 2. 本机 MySQL 跑在 Docker 容器 mysql-8.4.9 里，宿主机映射端口是 3307，不是默认的 3306。
 #    所以 JDBC 地址写成 127.0.0.1:3307。如果你以后改了端口映射，只改这一处数字。
-# 3. Redis 配置继续留着，但启动类仍排除 Redis 自动配置，这一步不会去连 Redis。
-# 4. 用户名、密码请继续用你自己本机的值。不要把真实密码提交到公开仓库。
+# 3. Redis 自动配置已经打开。商品列表缓存会连下面的 Redis。
+#    请先确认 Docker 里的 Redis 已启动。host / port 默认就是本机 6379。
+#    密码按你自己容器的 requirepass 填写。本文件里原来写过课程示例 foobared；
+#    若你的 Redis 没设密码，把 password 留空或注释掉这一行，不要猜一个密码写进去。
+# 4. MySQL 用户名、密码请继续用你自己本机的值。不要把真实密码提交到公开仓库。
 # =============================================================================
 
 # server：嵌入式 Tomcat 的配置。
@@ -26,6 +29,8 @@ server:
   #   POST http://localhost:8080/api/categories/delete  JSON：{"id":3}
   #   GET  http://localhost:8080/api/products/list
   #   GET  http://localhost:8080/api/products/list?page=1&size=10
+  #        同一组参数第一次 fromCache=false（数据库），第二次在 5 分钟内 fromCache=true（Redis）。
+  #        商品新增 / 修改 / 删除成功后会清列表缓存，再查应回到 fromCache=false。
   #   GET  http://localhost:8080/api/products/get?id=1
   #   GET  http://localhost:8080/api/products/list?categoryId=3&status=1&page=1&size=10
   #   POST http://localhost:8080/api/products/create
@@ -66,17 +71,25 @@ spring:
     password: local@123
 
   # ---------------------------------------------------------------------------
-  # Redis。这一步仍然不接。启动类排除了 Redis 自动配置，所以本机 Redis 没开也不会导致启动失败。
-  # 下一步用 Redis 做缓存或登录态时，再打开自动配置，并按你的 Redis 实际情况确认密码。
+  # Redis。商品列表缓存用这一段。请你自己在 Docker 里启动 Redis，本配置默认连本机。
+  # 启动类已经不再排除 Redis 自动配置。
+  # 列表查询连不上 Redis 时会退回查 MySQL，接口不会因为缓存失败直接 500。
+  # 想验证「第二次命中缓存」，需要 Redis 已经在跑，并且 host / port / 密码和容器一致。
+  # 这一步不做登录态进 Redis。
   # ---------------------------------------------------------------------------
   data:
     redis:
-      # Redis 地址。本机默认就是 127.0.0.1。
+      # Redis 地址。本机 Docker 映射到宿主机时，默认就是 127.0.0.1，也可以写成 localhost。
       host: 127.0.0.1
-      # Redis 端口。未改默认配置时是 6379。
+      # Redis 端口。容器未改映射时是 6379。若你映射成了别的宿主机端口，只改这一处数字。
       port: 6379
-      # 密码先留在配置里备用。这一步启动不会读取它去连 Redis。
+      # 密码按你自己的 Docker Redis 填写。
+      # 课程 Docker 示例常用 requirepass foobared，所以这里暂时保留原来的示例值。
+      # 若你的 Redis 没有密码：删掉 password 这一行，或改成 password: 后面留空。
+      # 若你设了别的密码：只改成你自己的值。不要把真实密码发到聊天或提交到公开仓库。
       password: foobared
+      # 命令超时。Redis 没开时尽快失败，列表查询才能及时退回数据库。
+      timeout: 2s
 
 # MyBatis Plus 配置。数据源打开后，这些项会真正影响查询结果的映射方式。
 mybatis-plus:

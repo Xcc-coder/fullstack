@@ -20,8 +20,10 @@ import java.util.List;
  * 商品业务层。
  * <p>
  * 当前有五件事：分页查出未删除商品列表、按 id 查一条、新增、修改、按 id 删除。
- * 删除时内部仍把 deleted 改成 1，列表和详情只查未删除行。
+ * 删除时内部仍把 deleted 改成 1，列表和详情只查未删除行。页面文案只写「删除」。
  * 分类列表仍是全量；只有商品列表分页。
+ * 商品列表先查 Redis，未命中再查库并写入 5 分钟缓存。
+ * 新增、修改、删除成功后清掉全部商品列表缓存 key。
  * Controller 不直接操作 Mapper，分类是否可用也在这里判断。
  */
 @Service
@@ -41,6 +43,12 @@ public class ProductService {
     private CategoryMapper categoryMapper;
 
     /**
+     * 商品列表缓存。命中则不再查 product 表；写操作成功后按前缀清理。
+     */
+    @Resource
+    private ProductListCacheService productListCacheService;
+
+    /**
      * 分页查询未删除商品列表。
      * <p>
      * 只返回 deleted = 0 的行。
@@ -54,16 +62,28 @@ public class ProductService {
      *   <li>size：每页条数。Controller 默认 10，最大 50。</li>
      *   <li>total：符合筛选条件的总条数，由分页插件另查一次 COUNT。</li>
      *   <li>records：当前页商品。没有数据时是空列表。</li>
+     *   <li>fromCache：true 来自 Redis，false 来自本次数据库查询。</li>
      * </ul>
      * MyBatis Plus 的 Page 页码也是从 1 开始，和接口约定一致。
+     * <p>
+     * 缓存：先按四个查询参数拼 key。命中直接返回。未命中查库，再写入 Redis，TTL 5 分钟。
+     * Redis 不可用时 get 返回 null，这里照常查库，fromCache 为 false。
      *
      * @param categoryId 可选。按分类筛选；不传则不按分类过滤
      * @param status     可选。按上下架筛选；不传则不按状态过滤
      * @param page       页码，从 1 开始
      * @param size       每页条数
-     * @return 分页结果，含 records / total / page / size
+     * @return 分页结果，含 records / total / page / size / fromCache
      */
     public ProductPageResult listActive(Long categoryId, Integer status, long page, long size) {
+        // 同一组 page / size / categoryId / status 共用一把 key。
+        String cacheKey = productListCacheService.buildKey(categoryId, status, page, size);
+        ProductPageResult cached = productListCacheService.get(cacheKey);
+        if (cached != null) {
+            // 命中：不再访问 MySQL。页面会看到 fromCache=true。
+            return cached;
+        }
+
         LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<>();
         // 明确只查正常商品。实体上有 @TableLogic，这里再写一次，读代码时能直接看到过滤条件。
         wrapper.eq(Product::getDeleted, 0);
@@ -86,6 +106,9 @@ public class ProductService {
         // page / size 把本次实际使用的页码和每页条数回给前端。
         result.setPage(mpPage.getCurrent());
         result.setSize(mpPage.getSize());
+        // 本次是数据库查询。写入缓存时也会把 fromCache 存成 false。
+        result.setFromCache(false);
+        productListCacheService.put(cacheKey, result);
         return result;
     }
 
@@ -144,6 +167,9 @@ public class ProductService {
         // insert 之后，自增主键会填回 product.id。
         productMapper.insert(product);
 
+        // 列表内容已经变了。清掉全部商品列表缓存，下次 GET list 会重新查库。
+        productListCacheService.evictAll();
+
         // 再查一次，把数据库生成的 createdAt / updatedAt 读回来。
         return productMapper.selectById(product.getId());
     }
@@ -188,6 +214,9 @@ public class ProductService {
             throw new ProductNotFoundException(request.getId());
         }
 
+        // 名称、价格、库存、分类、上下架都可能变。整组列表缓存都要清。
+        productListCacheService.evictAll();
+
         // 再查一次，把 ON UPDATE 刷新后的 updatedAt 读回来。
         return productMapper.selectById(request.getId());
     }
@@ -219,6 +248,9 @@ public class ProductService {
         if (rows == 0) {
             throw new ProductNotFoundException(id);
         }
+
+        // 删除成功后列表少了一条。清缓存，避免 5 分钟内还返回旧分页。
+        productListCacheService.evictAll();
 
         // 成功时把 id 交回给 Controller。删除后列表里已经看不到这条。
         return id;

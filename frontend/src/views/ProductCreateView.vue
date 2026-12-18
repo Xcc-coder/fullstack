@@ -3,6 +3,7 @@
 // 调用 GET /api/products/list、GET /api/products/get、GET /api/categories/list、
 // POST /api/products/create、POST /api/products/update、POST /api/products/delete。
 // 列表按页显示。分类下拉仍用全量分类列表。
+// 列表刷新后会显示本次来自「缓存」还是「数据库」，用来验证 Redis 是否命中。
 // 按钮按登录后的权限显示：只读账号看不到修改、删除和提交。
 import { computed, onMounted, reactive, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -28,6 +29,7 @@ const {
   page,
   size,
   total,
+  fromCache,
   pageCount,
   hasPrev,
   hasNext,
@@ -194,6 +196,11 @@ onMounted(async () => {
           </div>
 
           <template v-else>
+          <!-- 最小可验证：同一筛选再点刷新，第二次应显示「缓存」。改商品后再刷新应显示「数据库」。 -->
+          <p v-if="fromCache !== null && !listLoading && !listError" class="mt-0 mb-4 text-[14px] text-mute">
+            本次来自：{{ fromCache ? '缓存' : '数据库' }}
+          </p>
+
           <label class="mb-2 block text-[13px] text-mute" for="filter-category">按分类筛选</label>
           <select
             id="filter-category"
