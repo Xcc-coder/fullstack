@@ -1,7 +1,7 @@
 package com.minishop.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.minishop.dto.OrderView;
+import com.minishop.dto.response.OrderView;
 import com.minishop.entity.OrderItem;
 import com.minishop.entity.ShopOrder;
 import com.minishop.exception.OrderNotFoundException;

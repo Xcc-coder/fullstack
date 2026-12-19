@@ -1,6 +1,6 @@
 package com.minishop.exception;
 
-import com.minishop.dto.ApiResult;
+import com.minishop.dto.response.ApiResult;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;

@@ -2,7 +2,7 @@ package com.minishop.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.minishop.dto.ProductPageResult;
+import com.minishop.dto.response.ProductPageResult;
 import jakarta.annotation.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

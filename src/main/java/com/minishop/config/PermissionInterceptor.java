@@ -2,7 +2,7 @@ package com.minishop.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.minishop.annotation.RequirePermission;
-import com.minishop.dto.ApiResult;
+import com.minishop.dto.response.ApiResult;
 import com.minishop.service.PermissionService;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;

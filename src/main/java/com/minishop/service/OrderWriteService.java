@@ -1,7 +1,7 @@
 package com.minishop.service;
 
-import com.minishop.dto.OrderItemView;
-import com.minishop.dto.OrderView;
+import com.minishop.dto.response.OrderItemView;
+import com.minishop.dto.response.OrderView;
 import com.minishop.entity.OrderItem;
 import com.minishop.entity.Product;
 import com.minishop.entity.ShopOrder;

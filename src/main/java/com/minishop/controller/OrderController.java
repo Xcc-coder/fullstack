@@ -1,9 +1,9 @@
 package com.minishop.controller;
 
 import com.minishop.config.AuthInterceptor;
-import com.minishop.dto.ApiErrorResult;
-import com.minishop.dto.ApiResult;
-import com.minishop.dto.OrderView;
+import com.minishop.dto.response.ApiErrorResult;
+import com.minishop.dto.response.ApiResult;
+import com.minishop.dto.response.OrderView;
 import com.minishop.exception.UnauthorizedException;
 import com.minishop.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;

@@ -1,13 +1,13 @@
 package com.minishop.controller;
 
 import com.minishop.annotation.RequirePermission;
-import com.minishop.dto.ApiErrorResult;
-import com.minishop.dto.ApiResult;
-import com.minishop.dto.ProductCreateRequest;
-import com.minishop.dto.ProductDeleteRequest;
-import com.minishop.dto.ProductDeleteResult;
-import com.minishop.dto.ProductPageResult;
-import com.minishop.dto.ProductUpdateRequest;
+import com.minishop.dto.response.ApiErrorResult;
+import com.minishop.dto.response.ApiResult;
+import com.minishop.dto.request.ProductCreateRequest;
+import com.minishop.dto.request.ProductDeleteRequest;
+import com.minishop.dto.response.ProductDeleteResult;
+import com.minishop.dto.response.ProductPageResult;
+import com.minishop.dto.request.ProductUpdateRequest;
 import com.minishop.entity.Product;
 import com.minishop.service.ProductService;
 import jakarta.validation.constraints.Max;

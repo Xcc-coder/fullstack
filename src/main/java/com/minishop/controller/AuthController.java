@@ -1,11 +1,11 @@
 package com.minishop.controller;
 
 import com.minishop.config.AuthInterceptor;
-import com.minishop.dto.ApiErrorResult;
-import com.minishop.dto.ApiResult;
-import com.minishop.dto.AuthMeResult;
-import com.minishop.dto.LoginRequest;
-import com.minishop.dto.LoginResult;
+import com.minishop.dto.response.ApiErrorResult;
+import com.minishop.dto.response.ApiResult;
+import com.minishop.dto.response.AuthMeResult;
+import com.minishop.dto.request.LoginRequest;
+import com.minishop.dto.response.LoginResult;
 import com.minishop.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;

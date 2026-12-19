@@ -1,8 +1,8 @@
 package com.minishop.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.minishop.dto.CategoryCreateRequest;
-import com.minishop.dto.CategoryUpdateRequest;
+import com.minishop.dto.request.CategoryCreateRequest;
+import com.minishop.dto.request.CategoryUpdateRequest;
 import com.minishop.entity.Category;
 import com.minishop.exception.CategoryNotFoundException;
 import com.minishop.mapper.CategoryMapper;

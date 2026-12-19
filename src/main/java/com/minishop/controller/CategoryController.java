@@ -1,12 +1,12 @@
 package com.minishop.controller;
 
 import com.minishop.annotation.RequirePermission;
-import com.minishop.dto.ApiErrorResult;
-import com.minishop.dto.ApiResult;
-import com.minishop.dto.CategoryCreateRequest;
-import com.minishop.dto.CategoryDeleteRequest;
-import com.minishop.dto.CategoryDeleteResult;
-import com.minishop.dto.CategoryUpdateRequest;
+import com.minishop.dto.response.ApiErrorResult;
+import com.minishop.dto.response.ApiResult;
+import com.minishop.dto.request.CategoryCreateRequest;
+import com.minishop.dto.request.CategoryDeleteRequest;
+import com.minishop.dto.response.CategoryDeleteResult;
+import com.minishop.dto.request.CategoryUpdateRequest;
 import com.minishop.entity.Category;
 import com.minishop.service.CategoryService;
 import io.swagger.v3.oas.annotations.Operation;

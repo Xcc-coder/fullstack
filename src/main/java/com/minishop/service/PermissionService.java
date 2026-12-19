@@ -1,7 +1,7 @@
 package com.minishop.service;
 
-import com.minishop.dto.PermissionView;
-import com.minishop.dto.RoleView;
+import com.minishop.dto.response.PermissionView;
+import com.minishop.dto.response.RoleView;
 import com.minishop.entity.Permission;
 import com.minishop.entity.Role;
 import com.minishop.mapper.PermissionMapper;

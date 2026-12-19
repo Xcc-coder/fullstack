@@ -1,4 +1,4 @@
-package com.minishop.dto;
+package com.minishop.dto.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;

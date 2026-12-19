@@ -2,9 +2,9 @@ package com.minishop.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.minishop.config.JwtUtil;
-import com.minishop.dto.AuthMeResult;
-import com.minishop.dto.LoginRequest;
-import com.minishop.dto.LoginResult;
+import com.minishop.dto.response.AuthMeResult;
+import com.minishop.dto.request.LoginRequest;
+import com.minishop.dto.response.LoginResult;
 import com.minishop.entity.User;
 import com.minishop.exception.UnauthorizedException;
 import com.minishop.mapper.UserMapper;

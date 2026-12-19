@@ -1,9 +1,9 @@
 package com.minishop.service;
 
-import com.minishop.dto.CartAddRequest;
-import com.minishop.dto.CartItemView;
-import com.minishop.dto.CartListResult;
-import com.minishop.dto.CartUpdateRequest;
+import com.minishop.dto.request.CartAddRequest;
+import com.minishop.dto.response.CartItemView;
+import com.minishop.dto.response.CartListResult;
+import com.minishop.dto.request.CartUpdateRequest;
 import com.minishop.entity.Product;
 import com.minishop.exception.BadRequestException;
 import com.minishop.exception.CartItemNotFoundException;

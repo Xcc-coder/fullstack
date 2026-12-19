@@ -2,9 +2,9 @@ package com.minishop.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.minishop.dto.ProductCreateRequest;
-import com.minishop.dto.ProductPageResult;
-import com.minishop.dto.ProductUpdateRequest;
+import com.minishop.dto.request.ProductCreateRequest;
+import com.minishop.dto.response.ProductPageResult;
+import com.minishop.dto.request.ProductUpdateRequest;
 import com.minishop.entity.Category;
 import com.minishop.entity.Product;
 import com.minishop.exception.CategoryNotFoundException;

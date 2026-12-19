@@ -1,7 +1,7 @@
 package com.minishop.controller;
 
-import com.minishop.dto.ApiResult;
-import com.minishop.dto.HealthResult;
+import com.minishop.dto.response.ApiResult;
+import com.minishop.dto.response.HealthResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
