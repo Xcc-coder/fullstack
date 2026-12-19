@@ -57,7 +57,7 @@ public class OrderController {
      * @param request 用来读取拦截器放入的用户 id
      * @return 统一返回体，data 为新订单
      */
-    @Operation(summary = "提交订单", description = "需要登录。按当前用户的 Redis 购物车下单，不接收商品列表。成功后扣减库存，状态为待支付，并尽量清空购物车。data 为订单详情，含 orderNo、明细和 cartCleared。购物车为空、商品下架或库存不足 400；商品不存在或已删除 404；未登录 401。")
+    @Operation(summary = "提交订单", description = "需要登录。按当前用户的 Redis 购物车下单，不接收商品列表。成功后用条件更新扣减库存，状态为待支付，并尽量清空购物车。data 为订单详情，含 orderNo、明细和 cartCleared。购物车为空、商品下架或库存不足 400；商品不存在或已删除 404；未登录 401。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为新订单", content = @Content(schema = @Schema(implementation = ApiResult.class))),
             @ApiResponse(responseCode = "400", description = "购物车为空、商品已下架或库存不足", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),

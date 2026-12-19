@@ -118,7 +118,7 @@ onMounted(async () => {
       <p class="mb-3 text-[19px] text-mute max-[760px]:text-[15px]">miniShop</p>
       <h1 class="m-0 text-[48px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink max-[760px]:text-[36px]">购物车</h1>
       <p class="mx-auto mt-4 mb-0 max-w-[28em] text-[18px] leading-relaxed text-mute max-[760px]:text-[16px]">
-        这里是当前登录账号自己的购物车。确认商品和数量后可以提交订单。换一个账号登录，看到的是另一份数据。
+        这里是当前登录账号自己的购物车。确认商品和数量后可以提交订单。如果提示库存不足，请刷新后减少数量再试。换一个账号登录，看到的是另一份数据。
       </p>
     </section>
 
@@ -230,7 +230,7 @@ onMounted(async () => {
             <div>
               <p class="m-0 text-[14px] text-mute">共 {{ totalQuantity }} 件</p>
               <p class="mt-2 mb-0 text-[28px] font-semibold tracking-tight text-ink">{{ formatMoney(totalAmount) }}</p>
-              <p class="mt-2 mb-0 text-[13px] text-mute">合计只统计当前可购买的商品。提交后会扣减库存，订单进入待支付。</p>
+              <p class="mt-2 mb-0 text-[13px] text-mute">合计只统计当前可购买的商品。提交后会按当前库存扣减；库存不够时订单不会生成。</p>
             </div>
             <button
               class="h-11 min-w-[140px] cursor-pointer rounded-full border-0 bg-brand px-6 text-[15px] text-white disabled:cursor-not-allowed disabled:opacity-40"

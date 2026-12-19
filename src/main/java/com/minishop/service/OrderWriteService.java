@@ -39,8 +39,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * 任何一步抛出运行时异常，Spring 会回滚，数据库里不会留下「有订单没扣库存」或「扣了库存没有订单」。
  * Redis 购物车不在这个事务里。购物车等事务提交成功后再清，由 OrderService 负责。
  * <p>
- * 这一步扣库存仍是「先读库存，再减掉写回」。两个人同时下单时仍可能超卖。
- * 条件更新 {@code stock = stock - n WHERE stock >= n} 放到下一功能点。
+ * 扣库存使用条件更新：{@code stock = stock - n WHERE stock >= n}。
+ * 不能先 SELECT 库存，在 Java 里减完再 UPDATE。两个请求可能同时读到库存 1，然后都写成 0，最后一件被卖两次。
+ * 把「够不够」放进 WHERE 后，数据库按行锁串行执行，不够的那次影响行数为 0，整单回滚。
  */
 @Service
 public class OrderWriteService {
@@ -159,28 +160,29 @@ public class OrderWriteService {
     /**
      * 扣减库存。
      * <p>
-     * 这一步先读出当前库存，减去购买数量，再 updateById 写回。
-     * 事务能保证「这几件商品的扣减和订单写入同生共死」；
-     * 还不能保证两个人同时买最后一件时不会超卖。
+     * 前面 prepareLines 已经按当时读到的库存做过一次检查，那次检查只能挡住明显不够的请求。
+     * 真正扣减必须再走条件更新：只有当前库存仍然足够、商品仍上架时，UPDATE 才会成功。
+     * 影响行数为 0 时不能当成成功，否则可能出现订单写下了、库存却没扣，或库存被扣成负数。
      *
      * @param product  已经校验过的商品
      * @param quantity 本次购买数量
      */
     private void deductStock(Product product, int quantity) {
-        // 再读一次，拿到事务里较新的库存。并发问题下一功能点再处理。
+        int rows = productMapper.deductStockIfEnough(product.getId(), quantity);
+        if (rows == 1) {
+            return;
+        }
+        // 更新失败后再查一次，给页面更具体的原因。这时读到的是扣减失败后的当前状态。
         Product latest = productMapper.selectById(product.getId());
         if (latest == null) {
             throw new ProductNotFoundException(product.getId());
         }
-        requireStockEnough(latest, quantity);
-
-        Product toUpdate = new Product();
-        toUpdate.setId(latest.getId());
-        toUpdate.setStock(latest.getStock() - quantity);
-        int rows = productMapper.updateById(toUpdate);
-        if (rows == 0) {
-            throw new ProductNotFoundException(latest.getId());
+        if (latest.getStatus() == null || latest.getStatus() != 1) {
+            throw new BadRequestException("商品已下架，无法下单");
         }
+        requireStockEnough(latest, quantity);
+        // 商品还在、仍上架、库存看起来也够，但条件更新仍是 0 行。按库存不足处理，整单回滚。
+        throw new BadRequestException("库存不足，无法下单。商品「" + latest.getName() + "」请刷新后重试");
     }
 
     /**
