@@ -38,6 +38,13 @@ server:
   #   POST http://localhost:8080/api/products/update
   #        JSON：{"id":1,"categoryId":3,"name":"无线鼠标","price":89.00,"stock":8,"status":1}
   #   POST http://localhost:8080/api/products/delete  JSON：{"id":1}
+  # 购物车接口都需要登录。数据在 Redis Hash，不建购物车表。请求体不要传 userId。
+  #   GET  http://localhost:8080/api/cart/list
+  #   POST http://localhost:8080/api/cart/add     JSON：{"productId":1,"quantity":2}
+  #   POST http://localhost:8080/api/cart/update  JSON：{"productId":1,"quantity":5}
+  #   POST http://localhost:8080/api/cart/delete  JSON：{"productId":1}
+  #        可用 redis-cli 查看：HGETALL minishop:cart:1
+  #        admin 的用户 id 以库里 user 表为准，不一定是 1。
   # 业务接口成功和失败都返回 { "code": 200, "message": "...", "data": ... }。
   # 成功 code 固定 200。失败 code 与 HTTP 状态对应，data 为 null。
   # /doc.html、/v3/api-docs、/swagger-ui 不包装，文档页仍返回原来的内容。
@@ -71,11 +78,12 @@ spring:
     password: local@123
 
   # ---------------------------------------------------------------------------
-  # Redis。商品列表缓存用这一段。请你自己在 Docker 里启动 Redis，本配置默认连本机。
+  # Redis。商品列表缓存和购物车都用这一段。请你自己在 Docker 里启动 Redis，本配置默认连本机。
   # 启动类已经不再排除 Redis 自动配置。
   # 列表查询连不上 Redis 时会退回查 MySQL，接口不会因为缓存失败直接 500。
+  # 购物车数据只存在 Redis Hash 里。Redis 没开时，购物车接口会失败，不会返回空列表冒充成功。
   # 想验证「第二次命中缓存」，需要 Redis 已经在跑，并且 host / port / 密码和容器一致。
-  # 这一步不做登录态进 Redis。
+  # 这一步不做登录态进 Redis，也不做下单。
   # ---------------------------------------------------------------------------
   data:
     redis:

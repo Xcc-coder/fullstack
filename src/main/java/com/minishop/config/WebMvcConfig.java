@@ -8,9 +8,10 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 /**
  * 注册登录拦截器和权限拦截器。
  * <p>
- * 登录拦截器覆盖分类、商品全部接口，以及 /api/auth/me。
- * 列表也拦截，所以未登录打不开分类列表和商品列表。
- * 权限拦截器只覆盖分类、商品接口。/api/auth/me 只要求登录，不要求额外权限，
+ * 登录拦截器覆盖分类、商品、购物车全部接口，以及 /api/auth/me。
+ * 列表也拦截，所以未登录打不开分类列表、商品列表和购物车。
+ * 权限拦截器只覆盖分类、商品接口。购物车是当前用户自己的数据，只要求登录。
+ * /api/auth/me 也只要求登录，不要求额外权限，
  * 否则没有角色的账号连自己的角色都看不到。
  * 登录接口、健康检查、Knife4j 文档路径排除在外，文档页仍可直接打开。
  * <p>
@@ -39,7 +40,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(authInterceptor)
-                .addPathPatterns("/api/categories/**", "/api/products/**", "/api/auth/me")
+                .addPathPatterns("/api/categories/**", "/api/products/**", "/api/cart/**", "/api/auth/me")
                 .excludePathPatterns(
                         "/api/auth/login",
                         "/health",

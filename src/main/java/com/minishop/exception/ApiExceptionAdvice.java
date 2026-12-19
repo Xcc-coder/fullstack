@@ -25,6 +25,7 @@ import java.util.stream.Collectors;
  * <p>
  * 现在失败响应也走 { code, message, data }：
  * HTTP 状态仍是 400 / 401 / 403 / 404 / 500，JSON 里的 code 和 HTTP 状态对应，data 为 null。
+ * 购物车业务拒绝（下架、库存不足）走 400。购物车里没有这件商品走 404。Redis 不可用走 500。
  * 这样前端拦截器只要看 code，不必再解析 Spring 默认的 error、path、timestamp。
  * <p>
  * 按 id 查询、修改、删除分类时找不到分类，都会抛 CategoryNotFoundException，这里统一转成 404。
@@ -170,6 +171,44 @@ public class ApiExceptionAdvice {
             message = "请求参数不正确";
         }
         return ApiResult.fail(400, message);
+    }
+
+    /**
+     * 业务规则不允许时返回 400。
+     * 例如购物车加入已下架商品，或购买数量超过库存。
+     *
+     * @param ex 业务拒绝异常
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(BadRequestException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResult<Void> handleBadRequest(BadRequestException ex) {
+        return ApiResult.fail(400, ex.getMessage());
+    }
+
+    /**
+     * 购物车里没有这件商品时返回 404。
+     *
+     * @param ex 购物车商品未找到异常
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(CartItemNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ApiResult<Void> handleCartItemNotFound(CartItemNotFoundException ex) {
+        return ApiResult.fail(404, ex.getMessage());
+    }
+
+    /**
+     * 购物车读写 Redis 失败时返回 500。
+     * 给用户看的说明用固定中文，不把 Redis 连接异常原文返回去。
+     *
+     * @param ex 购物车不可用异常
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(CartUnavailableException.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public ApiResult<Void> handleCartUnavailable(CartUnavailableException ex) {
+        return ApiResult.fail(500, ex.getMessage());
     }
 
     /**

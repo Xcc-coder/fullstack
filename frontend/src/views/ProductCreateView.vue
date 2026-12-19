@@ -9,9 +9,12 @@ import { computed, onMounted, reactive, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProductStore } from '../stores/product.js'
 import { useAuthStore } from '../stores/auth.js'
+import { useCartStore } from '../stores/cart.js'
 
 const store = useProductStore()
 const auth = useAuthStore()
+const cart = useCartStore()
+const { saving: cartSaving, lastError: cartError, lastSuccess: cartSuccess } = storeToRefs(cart)
 const canList = computed(() => auth.hasPermission('product:list'))
 const canGet = computed(() => auth.hasPermission('product:get'))
 const canCreate = computed(() => auth.hasPermission('product:create'))
@@ -96,6 +99,18 @@ function onCancelEdit() {
   fillForm(null)
 }
 
+async function onAddCart(item) {
+  // 只允许把上架商品加入购物车。数量固定先加 1，改数量到购物车页再做。
+  if (!item || item.status !== 1) {
+    return
+  }
+  try {
+    await cart.add(item.id, 1)
+  } catch {
+    // 错误已经写进 cart store。
+  }
+}
+
 async function onDelete(item) {
   const confirmed = window.confirm(`确定删除商品 ${item.id}：${item.name} 吗？删除后列表里不会再显示它。`)
   if (!confirmed) {
@@ -165,6 +180,8 @@ onMounted(async () => {
 
     <div class="mx-auto w-[min(1080px,calc(100%-48px))] max-[760px]:w-[min(1080px,calc(100%-32px))]">
       <p v-if="lastSuccess" class="mb-6 text-center text-[15px] text-mute">{{ lastSuccess }}</p>
+      <p v-if="cartSuccess" class="mb-6 text-center text-[15px] text-mute">{{ cartSuccess }}</p>
+      <p v-if="cartError" class="mb-6 text-center text-[15px] text-danger">{{ cartError }}</p>
 
       <div v-if="lastError" class="mb-8 text-center">
         <p class="m-0 text-[15px] text-danger">
@@ -254,6 +271,15 @@ onMounted(async () => {
                     查看
                   </button>
                   <button
+                    v-if="item.status === 1"
+                    class="h-10 min-w-[96px] flex-1 cursor-pointer rounded-full border-0 bg-brand px-4 text-[14px] text-white disabled:cursor-not-allowed disabled:opacity-40"
+                    type="button"
+                    :disabled="cartSaving"
+                    @click="onAddCart(item)"
+                  >
+                    加入购物车
+                  </button>
+                  <button
                     v-if="canUpdate"
                     class="h-10 min-w-[72px] flex-1 cursor-pointer rounded-full border-0 bg-ink px-4 text-[14px] text-white"
                     type="button"
@@ -339,6 +365,15 @@ onMounted(async () => {
                 <dt class="text-mute">更新</dt>
                 <dd class="m-0">{{ formatTime(selected.updatedAt) }}</dd>
               </dl>
+              <button
+                v-if="selected.status === 1"
+                class="mt-6 h-11 w-full cursor-pointer rounded-full border-0 bg-brand px-5 text-[15px] text-white disabled:cursor-not-allowed disabled:opacity-40"
+                type="button"
+                :disabled="cartSaving"
+                @click="onAddCart(selected)"
+              >
+                加入购物车
+              </button>
             </div>
           </section>
 

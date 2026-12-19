@@ -17,7 +17,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  *   <li>Redis 自动配置已经打开。Spring Data Redis 会按 application.yml 的
  *       spring.data.redis 创建连接工厂，并自动装配 RedisTemplate / StringRedisTemplate。
  *       商品列表缓存走 StringRedisTemplate。Redis 没开时，列表查询会退回数据库，
- *       不会因为缓存失败把接口打成 500。</li>
+     *       不会因为缓存失败把接口打成 500。
+     *       购物车也走 StringRedisTemplate，用 Hash 按用户保存商品 id 和数量。
+     *       购物车数据只在 Redis 里，Redis 没开时购物车接口会失败，不会假装成空购物车。</li>
  *   <li>@MapperScan 告诉 MyBatis Plus：去 com.minishop.mapper 包里找 Mapper 接口，
  *       给它们生成代理对象，后面 Service 才能注入 CategoryMapper / ProductMapper。</li>
  * </ul>

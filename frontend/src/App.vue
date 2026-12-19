@@ -1,23 +1,42 @@
 <script setup>
 // 根组件：顶栏 + 路由出口。
-// 未登录时顶栏只留品牌名。登录后显示分类、商品、权限、用户名和退出。
+// 未登录时顶栏只留品牌名。登录后显示分类、商品、购物车、权限、用户名和退出。
 // 分类、商品菜单按列表权限显示：没有 category:list 就看不到「分类」。
+// 购物车只要求登录，登录后就能打开。件数来自购物车 store，加购后顶栏会跟着变。
+import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useAuthStore } from './stores/auth.js'
+import { useCartStore } from './stores/cart.js'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const cart = useCartStore()
 const { isLoggedIn, username } = storeToRefs(auth)
+const { totalQuantity } = storeToRefs(cart)
 
 const canSeeCategories = () => auth.hasPermission('category:list')
 const canSeeProducts = () => auth.hasPermission('product:list')
 
 function onLogout() {
   auth.clearSession()
+  cart.reset()
   router.replace('/login')
 }
+
+// 登录后拉一次购物车，顶栏才能显示件数。退出后清掉，避免下一个账号看到旧件数。
+watch(
+  isLoggedIn,
+  async (loggedIn) => {
+    if (loggedIn) {
+      await cart.loadList()
+      return
+    }
+    cart.reset()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -42,6 +61,13 @@ function onLogout() {
             :class="route.path === '/products' ? 'text-ink' : 'text-mute'"
           >
             商品
+          </router-link>
+          <router-link
+            to="/cart"
+            class="no-underline"
+            :class="route.path === '/cart' ? 'text-ink' : 'text-mute'"
+          >
+            购物车{{ totalQuantity > 0 ? ` ${totalQuantity}` : '' }}
           </router-link>
           <router-link
             to="/access"
