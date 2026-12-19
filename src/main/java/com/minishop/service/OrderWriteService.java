@@ -1,11 +1,13 @@
 package com.minishop.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.minishop.dto.response.OrderItemView;
 import com.minishop.dto.response.OrderView;
 import com.minishop.entity.OrderItem;
 import com.minishop.entity.Product;
 import com.minishop.entity.ShopOrder;
 import com.minishop.exception.BadRequestException;
+import com.minishop.exception.OrderNotFoundException;
 import com.minishop.exception.ProductNotFoundException;
 import com.minishop.mapper.OrderItemMapper;
 import com.minishop.mapper.ProductMapper;
@@ -24,19 +26,20 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 下单时真正写 MySQL 的那一段。
+ * 订单写 MySQL 的那一段，包括下单和取消。
  * <p>
  * 为什么单独一个类：@Transactional 靠 Spring 代理生效。
  * 如果写在 OrderService 里，再由同一个类的另一个方法直接调用，代理不会介入，事务等于没开。
- * 拆到另一个 Bean 后，OrderService 注入本类再调用 create，事务才会包住下面这些写操作。
+ * 拆到另一个 Bean 后，OrderService 注入本类再调用 create / cancel，事务才会包住下面这些写操作。
  * <p>
- * 这一段必须一起成功，或一起失败：
+ * 下单必须一起成功，或一起失败：
  * <ol>
  *   <li>插入 shop_order</li>
  *   <li>插入 order_item</li>
  *   <li>扣减 product.stock</li>
  * </ol>
- * 任何一步抛出运行时异常，Spring 会回滚，数据库里不会留下「有订单没扣库存」或「扣了库存没有订单」。
+ * 取消也必须一起成功，或一起失败：先把待支付改成已取消，再按明细把库存加回去。
+ * 任何一步抛出运行时异常，Spring 会回滚，数据库里不会留下「有订单没扣库存」或「订单已取消但库存没回来」。
  * Redis 购物车不在这个事务里。购物车等事务提交成功后再清，由 OrderService 负责。
  * <p>
  * 扣库存使用条件更新：{@code stock = stock - n WHERE stock >= n}。
@@ -124,6 +127,100 @@ public class OrderWriteService {
         // 回查一次，把数据库生成的 createdAt 读回来。
         ShopOrder saved = shopOrderMapper.selectById(order.getId());
         return toView(saved == null ? order : saved, savedItems);
+    }
+
+    /**
+     * 在一个事务里取消待支付订单，并回补库存。
+     * <p>
+     * 流程：
+     * <ol>
+     *   <li>确认订单存在且属于当前用户。</li>
+     *   <li>条件更新：只有 status=10 才改成 40。影响行数为 0 说明已经取消过，或状态不允许取消。</li>
+     *   <li>按明细把购买数量加回 product.stock。</li>
+     * </ol>
+     * 连点两次取消时，第二次条件更新失败，不会把库存加两次。
+     *
+     * @param userId  当前登录用户 id
+     * @param orderId 订单 id
+     * @return 取消后的订单详情
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public OrderView cancel(Long userId, Long orderId) {
+        ShopOrder order = requireOwnOrder(userId, orderId);
+        if (order.getStatus() != null && order.getStatus() == ShopOrder.STATUS_CANCELLED) {
+            throw new BadRequestException("订单已取消");
+        }
+        if (order.getStatus() == null || order.getStatus() != ShopOrder.STATUS_PENDING_PAY) {
+            throw new BadRequestException("当前订单状态不能取消");
+        }
+
+        // 条件更新：并发两次取消时，只有一次能把 10 改成 40。
+        int rows = shopOrderMapper.markCancelledIfPending(order.getId(), userId);
+        if (rows == 0) {
+            ShopOrder latest = shopOrderMapper.selectById(order.getId());
+            if (latest == null || latest.getUserId() == null || !latest.getUserId().equals(userId)) {
+                throw new OrderNotFoundException(orderId);
+            }
+            if (latest.getStatus() != null && latest.getStatus() == ShopOrder.STATUS_CANCELLED) {
+                throw new BadRequestException("订单已取消");
+            }
+            throw new BadRequestException("当前订单状态不能取消");
+        }
+
+        List<OrderItem> items = listItems(order.getId());
+        for (OrderItem item : items) {
+            restoreStock(item);
+        }
+
+        ShopOrder saved = shopOrderMapper.selectById(order.getId());
+        return toView(saved == null ? order : saved, items);
+    }
+
+    /**
+     * 确认订单存在且属于当前用户。别人的订单按找不到处理。
+     *
+     * @param userId  当前用户 id
+     * @param orderId 订单 id
+     * @return 自己的订单
+     */
+    private ShopOrder requireOwnOrder(Long userId, Long orderId) {
+        if (orderId == null) {
+            throw new OrderNotFoundException(null);
+        }
+        ShopOrder order = shopOrderMapper.selectById(orderId);
+        if (order == null || order.getUserId() == null || !order.getUserId().equals(userId)) {
+            throw new OrderNotFoundException(orderId);
+        }
+        return order;
+    }
+
+    /**
+     * 查出一笔订单的全部明细，按明细 id 排序。
+     *
+     * @param orderId 订单 id
+     * @return 明细列表，没有时为空列表
+     */
+    private List<OrderItem> listItems(Long orderId) {
+        LambdaQueryWrapper<OrderItem> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(OrderItem::getOrderId, orderId);
+        wrapper.orderByAsc(OrderItem::getId);
+        List<OrderItem> items = orderItemMapper.selectList(wrapper);
+        return items == null ? List.of() : items;
+    }
+
+    /**
+     * 把一行明细的数量加回库存。
+     *
+     * @param item 订单明细
+     */
+    private void restoreStock(OrderItem item) {
+        if (item.getProductId() == null || item.getQuantity() == null || item.getQuantity() < 1) {
+            throw new BadRequestException("订单明细不完整，无法回补库存");
+        }
+        int rows = productMapper.restoreStock(item.getProductId(), item.getQuantity());
+        if (rows == 0) {
+            throw new ProductNotFoundException(item.getProductId());
+        }
     }
 
     /**
@@ -272,6 +369,9 @@ public class OrderWriteService {
     static String statusText(Integer status) {
         if (status != null && status == ShopOrder.STATUS_PENDING_PAY) {
             return "待支付";
+        }
+        if (status != null && status == ShopOrder.STATUS_CANCELLED) {
+            return "已取消";
         }
         return "未知状态";
     }

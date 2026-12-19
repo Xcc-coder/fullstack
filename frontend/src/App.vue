@@ -1,6 +1,6 @@
 <script setup>
 // 根组件：顶栏 + 路由出口。
-// 未登录时顶栏只留品牌名。登录后显示分类、商品、购物车、权限、用户名和退出。
+// 未登录时顶栏只留品牌名。登录后显示分类、商品、购物车、订单、权限、用户名和退出。
 // 分类、商品菜单按列表权限显示：没有 category:list 就看不到「分类」。
 // 购物车只要求登录，登录后就能打开。件数来自购物车 store，加购后顶栏会跟着变。
 import { watch } from 'vue'
@@ -68,6 +68,13 @@ watch(
             :class="route.path === '/cart' ? 'text-ink' : 'text-mute'"
           >
             购物车{{ totalQuantity > 0 ? ` ${totalQuantity}` : '' }}
+          </router-link>
+          <router-link
+            to="/orders"
+            class="no-underline"
+            :class="route.path === '/orders' || route.path.startsWith('/orders/') ? 'text-ink' : 'text-mute'"
+          >
+            订单
           </router-link>
           <router-link
             to="/access"

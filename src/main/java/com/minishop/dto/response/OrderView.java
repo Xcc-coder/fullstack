@@ -31,13 +31,13 @@ public class OrderView {
     private String orderNo;
 
     /**
-     * 订单状态。这一步固定 10。
+     * 订单状态：10 待支付，40 已取消。
      */
-    @Schema(description = "状态：10 待支付", example = "10")
+    @Schema(description = "状态：10 待支付，40 已取消", example = "10")
     private Integer status;
 
     /**
-     * 给人看的状态文字。这一步是「待支付」。
+     * 给人看的状态文字。
      */
     @Schema(description = "状态文字", example = "待支付")
     private String statusText;

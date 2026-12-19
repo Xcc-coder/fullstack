@@ -10,7 +10,8 @@
 -- 3. 明细里保存下单当时的商品名和价格。商品以后改名、改价，历史订单仍能对上当时的成交信息。
 -- 4. 表名不用 order：ORDER 是 SQL 关键字，到处要加反引号，容易写错。
 --
--- 这一步订单状态只有 10：待支付。支付、取消、发货后面再做。
+-- 订单状态：10 待支付，40 已取消。支付、发货后面再做，20、30 先留空。
+-- 已有库不必改表。status 本来就是 TINYINT，取消时把 10 更新成 40 即可。
 -- deleted：0 正常，1 已删。这一步下单不会把订单删掉，字段先和其它业务表保持一致。
 -- 排序规则必须是 utf8mb4_0900_ai_ci，和库、连接配置保持一致。
 -- 这一步不建外键。学习阶段删数据时不会被约束卡住；关联关系靠 user_id、order_id、product_id。
@@ -25,7 +26,7 @@ CREATE TABLE IF NOT EXISTS `shop_order` (
   user_id BIGINT NOT NULL COMMENT '下单用户 id，对应 user.id',
   total_amount DECIMAL(10,2) NOT NULL COMMENT '订单总金额，等于各明细小计之和',
   total_quantity INT NOT NULL COMMENT '订单总件数，等于各明细数量之和',
-  status TINYINT NOT NULL DEFAULT 10 COMMENT '10待支付',
+  status TINYINT NOT NULL DEFAULT 10 COMMENT '10待支付 40已取消',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   deleted TINYINT NOT NULL DEFAULT 0 COMMENT '0正常 1已删',

@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
  * 为什么不叫 Order：ORDER 是 SQL 关键字。表名用 shop_order，生成的 SQL 不必处处加反引号。
  * 一笔订单是一行；买了哪些商品在 order_item 里，不把商品列表塞进这一张表。
  * <p>
- * 这一步 status 只会写成 10（待支付）。支付、取消后面再扩展。
+ * status：10 待支付，40 已取消。支付、发货后面再扩展，所以中间的 20、30 先留空。
  */
 @Data
 @Schema(description = "订单")
@@ -28,6 +28,11 @@ public class ShopOrder {
      * 用数字而不是中文，是为了以后加「已支付」「已取消」时只加常量，不必改列类型。
      */
     public static final int STATUS_PENDING_PAY = 10;
+
+    /**
+     * 已取消。只有待支付订单可以取消。取消成功后要把库存加回去。
+     */
+    public static final int STATUS_CANCELLED = 40;
 
     /**
      * 主键。对应表字段 id。插入时由 MySQL 自增生成。
@@ -64,9 +69,9 @@ public class ShopOrder {
     private Integer totalQuantity;
 
     /**
-     * 订单状态。对应表字段 status。这一步固定 10 待支付。
+     * 订单状态。对应表字段 status：10 待支付，40 已取消。
      */
-    @Schema(description = "状态：10 待支付", example = "10")
+    @Schema(description = "状态：10 待支付，40 已取消", example = "10")
     private Integer status;
 
     /**

@@ -1,10 +1,11 @@
 <script setup>
 // 订单详情页。调用 GET /api/orders/get?id=。
 // 只能看到当前登录账号自己的订单。别人的订单会 404。
-// 这一步还没有支付按钮，也没有订单列表。下单成功后从购物车跳到这里。
+// 待支付订单可以取消。取消调用 POST /api/orders/cancel，成功后库存回补。
+// 这一步还没有支付按钮。
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { getOrder } from '../api/orders.js'
+import { cancelOrder, getOrder } from '../api/orders.js'
 
 const route = useRoute()
 
@@ -12,6 +13,10 @@ const order = ref(null)
 const loading = ref(false)
 const error = ref('')
 const errorStatus = ref(null)
+const saving = ref(false)
+const actionError = ref('')
+const actionErrorStatus = ref(null)
+const lastSuccess = ref('')
 
 const orderId = computed(() => route.params.id)
 
@@ -35,6 +40,9 @@ async function loadOrder() {
   order.value = null
   error.value = ''
   errorStatus.value = null
+  actionError.value = ''
+  actionErrorStatus.value = null
+  lastSuccess.value = ''
   if (id == null || String(id).trim() === '') {
     error.value = '缺少订单 id'
     return
@@ -50,6 +58,29 @@ async function loadOrder() {
   }
 }
 
+async function onCancel() {
+  if (!order.value || saving.value || order.value.status !== 10) {
+    return
+  }
+  const confirmed = window.confirm(`确定取消订单 ${order.value.orderNo} 吗？取消后库存会加回去。`)
+  if (!confirmed) {
+    return
+  }
+  saving.value = true
+  actionError.value = ''
+  actionErrorStatus.value = null
+  lastSuccess.value = ''
+  try {
+    order.value = await cancelOrder(order.value.id)
+    lastSuccess.value = '订单已取消，库存已回补'
+  } catch (err) {
+    actionErrorStatus.value = err && err.status != null ? err.status : null
+    actionError.value = err && err.message ? err.message : '取消失败'
+  } finally {
+    saving.value = false
+  }
+}
+
 onMounted(loadOrder)
 watch(orderId, loadOrder)
 </script>
@@ -60,7 +91,7 @@ watch(orderId, loadOrder)
       <p class="mb-3 text-[19px] text-mute max-[760px]:text-[15px]">miniShop</p>
       <h1 class="m-0 text-[48px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink max-[760px]:text-[36px]">订单详情</h1>
       <p class="mx-auto mt-4 mb-0 max-w-[28em] text-[18px] leading-relaxed text-mute max-[760px]:text-[16px]">
-        这里显示下单当时的商品名和价格。这一步还没有支付。
+        这里显示下单当时的商品名和价格。待支付订单可以取消。这一步还没有支付。
       </p>
     </section>
 
@@ -76,14 +107,23 @@ watch(orderId, loadOrder)
           <span v-if="errorStatus !== null">HTTP {{ errorStatus }}：</span>{{ error }}
         </p>
         <router-link
-          to="/cart"
+          to="/orders"
           class="mt-6 inline-flex h-11 items-center rounded-full bg-brand px-6 text-[15px] text-white no-underline"
         >
-          回到购物车
+          回到订单列表
         </router-link>
       </div>
 
       <template v-else-if="order">
+        <p v-if="lastSuccess" class="mb-6 text-center text-[15px] text-mute">{{ lastSuccess }}</p>
+        <div v-if="actionError" class="mb-8 text-center">
+          <p class="m-0 text-[15px] text-danger">
+            操作没有完成
+            <span v-if="actionErrorStatus !== null">（HTTP {{ actionErrorStatus }}）</span>
+            ：{{ actionError }}
+          </p>
+        </div>
+
         <section class="mb-6 rounded-[28px] bg-white px-7 py-7 max-[760px]:px-5">
           <p class="m-0 text-[14px] text-mute">订单号</p>
           <p class="mt-2 mb-0 text-[22px] font-semibold tracking-tight text-ink">{{ order.orderNo }}</p>
@@ -114,17 +154,26 @@ watch(orderId, loadOrder)
         </ul>
 
         <div class="mt-8 flex flex-wrap justify-center gap-3">
+          <button
+            v-if="order.status === 10"
+            class="h-11 min-w-[120px] cursor-pointer rounded-full border border-[#f0c7c7] bg-[#fff5f5] px-6 text-[15px] text-danger disabled:cursor-not-allowed disabled:opacity-40"
+            type="button"
+            :disabled="saving"
+            @click="onCancel"
+          >
+            {{ saving ? '正在取消…' : '取消订单' }}
+          </button>
           <router-link
-            to="/products"
+            to="/orders"
             class="inline-flex h-11 items-center rounded-full bg-brand px-6 text-[15px] text-white no-underline"
           >
-            继续选商品
+            我的订单
           </router-link>
           <router-link
-            to="/cart"
+            to="/products"
             class="inline-flex h-11 items-center rounded-full bg-[#e8e8ed] px-6 text-[15px] text-ink no-underline"
           >
-            回到购物车
+            继续选商品
           </router-link>
         </div>
       </template>

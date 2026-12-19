@@ -48,10 +48,14 @@ server:
   # 订单接口都需要登录。请先在 Navicat 执行 sql/order.sql。下单不传商品列表，以当前用户购物车为准。
   #   POST http://localhost:8080/api/orders/create
   #   GET  http://localhost:8080/api/orders/get?id=1
+  #   GET  http://localhost:8080/api/orders/list?page=1&size=10
+  #   GET  http://localhost:8080/api/orders/list?status=10&page=1&size=10
+  #   POST http://localhost:8080/api/orders/cancel  JSON：{"id":1}
   #        成功后 shop_order / order_item 有新行，product.stock 减少，Redis 购物车应被清空。
   #        写订单、写明细、扣库存包在同一个事务里。中途失败会回滚，购物车保持原样。
   #        扣库存 SQL：UPDATE product SET stock = stock - n WHERE id = ? AND stock >= n AND status = 1 AND deleted = 0。
   #        影响行数为 0 表示库存不够或商品已不可买，整单回滚。
+  #        取消只允许待支付订单。成功后 status=40，并按明细把库存加回去。重复取消应失败，库存不能加两次。
   # 业务接口成功和失败都返回 { "code": 200, "message": "...", "data": ... }。
   # 成功 code 固定 200。失败 code 与 HTTP 状态对应，data 为 null。
   # /doc.html、/v3/api-docs、/swagger-ui 不包装，文档页仍返回原来的内容。

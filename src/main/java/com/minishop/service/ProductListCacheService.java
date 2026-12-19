@@ -26,7 +26,7 @@ import java.util.List;
  *   <li>未命中：调用方去查库，再把结果写入 Redis，TTL 5 分钟。</li>
  * </ol>
  * 写入 Redis 时 fromCache 固定为 false，避免下次命中时还带着「数据库」标记。
- * 商品 create / update / delete 成功后，以及下单扣库存成功后，按前缀扫掉全部商品列表 key。
+ * 商品 create / update / delete 成功后，以及下单扣库存、取消订单回补库存成功后，按前缀扫掉全部商品列表 key。
  * 不同筛选、不同页码各自一份 key，改一条商品后都可能过期，所以要整组清掉。
  * <p>
  * Redis 连不上、JSON 坏了、删除失败时，只打日志，不抛给接口。
@@ -139,7 +139,7 @@ public class ProductListCacheService {
     }
 
     /**
-     * 商品新增、修改、删除成功后，以及下单扣库存成功后，清掉所有商品列表缓存。
+     * 商品新增、修改、删除成功后，以及下单扣库存、取消订单回补库存成功后，清掉所有商品列表缓存。
      * <p>
      * 为什么整组清：同一条商品可能出现在「全部分类」「某个分类」「上架」「某页」多把 key 里。
      * 学习阶段用前缀 SCAN 最直观：匹配 {@code minishop:product:list:*}，找到就删。
