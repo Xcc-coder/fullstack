@@ -1,6 +1,7 @@
 <script setup>
-// 当前角色和权限调试页。数据来自登录后的 /api/auth/me，不另做后台管理接口。
+// 当前角色和权限调试页。数据来自登录后的 /api/auth/me。
 // 用 admin 和 viewer 分别登录，对照这里列出的权限，就能看出按钮为什么有的显示、有的隐藏。
+// 管理员可以在「用户」「角色」页改分配关系。改完后刷新本页，这里列出的权限应跟着变。
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAuthStore } from '../stores/auth.js'
@@ -30,7 +31,7 @@ function roleText(item) {
       <p class="mb-3 text-[19px] text-mute max-[760px]:text-[15px]">miniShop</p>
       <h1 class="m-0 text-[56px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink max-[760px]:text-[40px]">当前权限</h1>
       <p class="mx-auto mt-4 mb-0 max-w-[30em] text-[19px] leading-relaxed text-mute max-[760px]:text-[16px]">
-        这里列出登录后拿到的角色和权限。分类、商品页的按钮会按这些权限显示或隐藏。
+        这里列出登录后拿到的角色和权限。分类、商品、用户、角色页的按钮会按这些权限显示或隐藏。
       </p>
     </section>
 

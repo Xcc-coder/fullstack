@@ -43,8 +43,8 @@
 
     <!-- name / description 只是给人看的项目说明，不影响编译。 -->
     <name>mini-shop</name>
-    <!-- 已接 MySQL。分类和商品接口齐全；商品列表分页；已做登录、退出黑名单、最小 RBAC、购物车、下单事务、条件扣库存、订单列表和取消回补库存。 -->
-    <description>简易商城后端：分类和商品接口，登录，退出 JWT 黑名单，角色权限，商品列表 Redis 缓存，购物车 Redis Hash，下单事务，条件扣库存，订单列表和取消，统一返回体 code / message / data</description>
+    <!-- 已接 MySQL。分类和商品接口齐全；商品列表分页；已做登录、退出黑名单、最小 RBAC、用户角色管理、购物车、下单事务、条件扣库存、订单列表和取消回补库存。 -->
+    <description>简易商城后端：分类和商品接口，登录，退出 JWT 黑名单，角色权限，用户和角色管理，商品列表 Redis 缓存，购物车 Redis Hash，下单事务，条件扣库存，订单列表和取消，统一返回体 code / message / data</description>
 
     <!--
       properties：集中放版本和编码。

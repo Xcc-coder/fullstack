@@ -18,8 +18,9 @@ import java.nio.charset.StandardCharsets;
  * 权限拦截器。
  * <p>
  * 登录拦截器已经确认「你是谁」之后，这里再确认「你能不能做这件事」。
- * 只处理分类、商品接口。每个业务方法都要写 @RequirePermission，
+ * 处理分类、商品、用户、角色、权限接口。每个业务方法都要写 @RequirePermission，
  * 读操作（列表、详情）也要写，这样只读角色和没有角色的账号差别清楚。
+ * 用户、角色管理接口同样必须声明权限。viewer 登录后调用用户列表，应得到 403。
  * <p>
  * 没有权限时直接写统一返回体，HTTP 状态和 JSON 里的 code 都是 403，不再进入 Controller。
  * 未登录仍然由登录拦截器先返回 401。
@@ -60,7 +61,7 @@ public class PermissionInterceptor implements HandlerInterceptor {
         }
 
         RequirePermission required = handlerMethod.getMethodAnnotation(RequirePermission.class);
-        // 分类、商品接口必须声明权限。漏写时按无权限处理，避免新接口忘了挂权限却被放行。
+        // 分类、商品、用户、角色、权限接口必须声明权限。漏写时按无权限处理，避免新接口忘了挂权限却被放行。
         if (required == null || required.value() == null || required.value().isBlank()) {
             writeForbidden(response);
             return false;

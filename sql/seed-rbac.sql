@@ -76,6 +76,52 @@ INSERT INTO `permission` (code, name, deleted)
 SELECT 'product:delete', '删除商品', 0
 WHERE NOT EXISTS (SELECT 1 FROM `permission` WHERE code = 'product:delete' AND deleted = 0);
 
+-- 用户、角色管理。只读访客不会挂这些权限。
+-- 已经执行过旧版 seed-rbac.sql 的库，请另外执行 sql/seed-user-role-admin.sql。
+INSERT INTO `permission` (code, name, deleted)
+SELECT 'user:list', '查看用户列表', 0
+WHERE NOT EXISTS (SELECT 1 FROM `permission` WHERE code = 'user:list' AND deleted = 0);
+
+INSERT INTO `permission` (code, name, deleted)
+SELECT 'user:get', '查看用户详情', 0
+WHERE NOT EXISTS (SELECT 1 FROM `permission` WHERE code = 'user:get' AND deleted = 0);
+
+INSERT INTO `permission` (code, name, deleted)
+SELECT 'user:create', '新增用户', 0
+WHERE NOT EXISTS (SELECT 1 FROM `permission` WHERE code = 'user:create' AND deleted = 0);
+
+INSERT INTO `permission` (code, name, deleted)
+SELECT 'user:update', '修改用户', 0
+WHERE NOT EXISTS (SELECT 1 FROM `permission` WHERE code = 'user:update' AND deleted = 0);
+
+INSERT INTO `permission` (code, name, deleted)
+SELECT 'user:delete', '删除用户', 0
+WHERE NOT EXISTS (SELECT 1 FROM `permission` WHERE code = 'user:delete' AND deleted = 0);
+
+INSERT INTO `permission` (code, name, deleted)
+SELECT 'role:list', '查看角色列表', 0
+WHERE NOT EXISTS (SELECT 1 FROM `permission` WHERE code = 'role:list' AND deleted = 0);
+
+INSERT INTO `permission` (code, name, deleted)
+SELECT 'role:get', '查看角色详情', 0
+WHERE NOT EXISTS (SELECT 1 FROM `permission` WHERE code = 'role:get' AND deleted = 0);
+
+INSERT INTO `permission` (code, name, deleted)
+SELECT 'role:create', '新增角色', 0
+WHERE NOT EXISTS (SELECT 1 FROM `permission` WHERE code = 'role:create' AND deleted = 0);
+
+INSERT INTO `permission` (code, name, deleted)
+SELECT 'role:update', '修改角色', 0
+WHERE NOT EXISTS (SELECT 1 FROM `permission` WHERE code = 'role:update' AND deleted = 0);
+
+INSERT INTO `permission` (code, name, deleted)
+SELECT 'role:delete', '删除角色', 0
+WHERE NOT EXISTS (SELECT 1 FROM `permission` WHERE code = 'role:delete' AND deleted = 0);
+
+INSERT INTO `permission` (code, name, deleted)
+SELECT 'permission:list', '查看权限列表', 0
+WHERE NOT EXISTS (SELECT 1 FROM `permission` WHERE code = 'permission:list' AND deleted = 0);
+
 -- ---------------------------------------------------------------------------
 -- 管理员拥有全部未删除权限。
 -- ---------------------------------------------------------------------------

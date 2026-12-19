@@ -2,7 +2,9 @@ package com.minishop.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.minishop.dto.response.ApiResult;
+import com.minishop.entity.User;
 import com.minishop.exception.JwtDenyUnavailableException;
+import com.minishop.mapper.UserMapper;
 import com.minishop.service.JwtDenyRedisService;
 import io.jsonwebtoken.Claims;
 import jakarta.annotation.Resource;
@@ -17,10 +19,11 @@ import java.nio.charset.StandardCharsets;
 /**
  * 登录拦截器。
  * <p>
- * 分类、商品、购物车、订单接口，以及 GET /api/auth/me、POST /api/auth/logout，都要求已经登录。
+ * 分类、商品、购物车、订单、用户、角色、权限接口，以及 GET /api/auth/me、POST /api/auth/logout，都要求已经登录。
  * 列表也要求登录：这一步没有公开商城首页，分类页、商品页、购物车和订单都按登录后使用。
  * 未登录、token 缺失、过期、签名不对，或 jti 已在 Redis 黑名单里时，直接写统一返回体，code=401，不再进入 Controller。
- * 登录通过后，分类、商品接口还会再走权限拦截器。没有对应权限时返回 403，不是 401。
+ * token 仍有效，但账号已经被软删除时，也按未登录处理。否则管理员删掉某个用户后，对方旧 token 还能继续调购物车、订单。
+ * 登录通过后，分类、商品、用户、角色、权限接口还会再走权限拦截器。没有对应权限时返回 403，不是 401。
  * 购物车和订单只要求登录：每个用户只能操作自己的数据，不另挂商品管理权限。
  * <p>
  * 不拦截：
@@ -61,6 +64,12 @@ public class AuthInterceptor implements HandlerInterceptor {
     private JwtDenyRedisService jwtDenyRedisService;
 
     /**
+     * 用户查询。token 校验通过后，再确认这个账号还在、且没有被软删除。
+     */
+    @Resource
+    private UserMapper userMapper;
+
+    /**
      * 把 401 JSON 写回浏览器。
      */
     @Resource
@@ -98,8 +107,16 @@ public class AuthInterceptor implements HandlerInterceptor {
                 writeUnauthorized(response, "请先登录");
                 return false;
             }
-            request.setAttribute(ATTR_USER_ID, claims.getSubject());
-            request.setAttribute(ATTR_USERNAME, claims.get("username", String.class));
+            Long userId = parseUserId(claims.getSubject());
+            // 账号已删除，或 token 里的用户 id 对不上库，都按未登录处理。
+            // 用户名以库里的为准。管理员改过登录名后，旧 token 仍可用，但 /me 会返回新名字。
+            User user = userId == null ? null : userMapper.selectById(userId);
+            if (user == null) {
+                writeUnauthorized(response, "请先登录");
+                return false;
+            }
+            request.setAttribute(ATTR_USER_ID, String.valueOf(user.getId()));
+            request.setAttribute(ATTR_USERNAME, user.getUsername());
             request.setAttribute(ATTR_TOKEN, token);
             return true;
         } catch (JwtDenyUnavailableException ex) {
@@ -108,6 +125,7 @@ public class AuthInterceptor implements HandlerInterceptor {
             return false;
         } catch (Exception ex) {
             // 过期、伪造、格式不对，都按未登录处理，不把内部异常原文给用户。
+            // 查用户表失败时也会落到这里。账号状态确认不了，就不能放行。
             writeUnauthorized(response, "请先登录");
             return false;
         }
@@ -129,6 +147,23 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
         String token = value.substring(7).trim();
         return token.isEmpty() ? null : token;
+    }
+
+    /**
+     * 把 JWT subject 转成用户 id。
+     *
+     * @param raw token 里的 subject
+     * @return 用户 id；格式不对时返回 null
+     */
+    private Long parseUserId(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.valueOf(raw);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     /**

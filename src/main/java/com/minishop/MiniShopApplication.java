@@ -27,7 +27,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  *       ShopOrderMapper / OrderItemMapper。
      *       下单写订单、写明细、扣库存使用 Spring 的 @Transactional，由数据源自动配置带上的事务管理器执行。
      *       扣库存走条件更新，库存不够时影响行数为 0，整单回滚，避免并发超卖。
-     *       取消待支付订单也走事务：先把状态改成已取消，再回补库存。</li>
+     *       取消待支付订单也走事务：先把状态改成已取消，再回补库存。
+     *       用户、角色管理会同时写账号 / 角色表和中间表，同样放在事务里。返回用户时不带密码。</li>
  * </ul>
  */
 @SpringBootApplication(excludeName = {

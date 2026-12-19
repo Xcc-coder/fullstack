@@ -35,4 +35,23 @@ public interface PermissionMapper extends BaseMapper<Permission> {
             ORDER BY p.id
             """)
     List<Permission> listByUserId(@Param("userId") Long userId);
+
+    /**
+     * 查出某个角色当前拥有的未删除权限。
+     * 管理端打开角色详情、回填勾选框时走这里。
+     *
+     * @param roleId 角色主键
+     * @return 权限列表，按 id 升序；没有权限时返回空列表
+     * <p>
+     * 手写 SQL 要自己过滤 p.deleted = 0。已删除权限即使还留在 role_permission 里，也不应再出现在角色详情中。
+     */
+    @Select("""
+            SELECT p.id, p.code, p.name, p.created_at, p.updated_at, p.deleted
+            FROM `permission` p
+            INNER JOIN role_permission rp ON rp.permission_id = p.id
+            WHERE rp.role_id = #{roleId}
+              AND p.deleted = 0
+            ORDER BY p.id
+            """)
+    List<Permission> listByRoleId(@Param("roleId") Long roleId);
 }

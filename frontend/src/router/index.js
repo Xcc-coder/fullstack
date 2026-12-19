@@ -1,7 +1,8 @@
 /**
  * 路由表。
  * /login 是登录页。
- * / 是分类页，/products 是商品页，/cart 是购物车页，/orders 是订单列表，/orders/:id 是订单详情，/access 是当前角色权限调试页。
+ * / 是分类页，/products 是商品页，/cart 是购物车页，/orders 是订单列表，/orders/:id 是订单详情。
+ * /users 是用户管理，/roles 是角色管理，/access 是当前角色权限调试页。
  * 未登录会先被带到登录页。
  */
 import { createRouter, createWebHistory } from 'vue-router'
@@ -11,6 +12,8 @@ import CartView from '../views/CartView.vue'
 import OrderListView from '../views/OrderListView.vue'
 import OrderView from '../views/OrderView.vue'
 import AccessDebugView from '../views/AccessDebugView.vue'
+import UserAdminView from '../views/UserAdminView.vue'
+import RoleAdminView from '../views/RoleAdminView.vue'
 import LoginView from '../views/LoginView.vue'
 import { useAuthStore } from '../stores/auth.js'
 
@@ -56,6 +59,18 @@ const router = createRouter({
       component: OrderView,
     },
     {
+      path: '/users',
+      name: 'user-admin',
+      // 用户管理。需要 user:list。
+      component: UserAdminView,
+    },
+    {
+      path: '/roles',
+      name: 'role-admin',
+      // 角色管理。需要 role:list。
+      component: RoleAdminView,
+    },
+    {
       path: '/access',
       name: 'access-debug',
       // 当前角色和权限。登录后即可打开，方便对照 admin 和 viewer 的差别。
@@ -96,6 +111,14 @@ router.beforeEach(async (to) => {
     if (auth.hasPermission('category:list')) {
       return '/'
     }
+    return '/access'
+  }
+  // 没有用户或角色列表权限时，转到权限页。
+  // 前端藏菜单只是体验；就算有人手改地址栏，这里也会拦住，后端接口仍会再返回 403。
+  if (to.path === '/users' && !auth.hasPermission('user:list')) {
+    return '/access'
+  }
+  if (to.path === '/roles' && !auth.hasPermission('role:list')) {
     return '/access'
   }
   return true

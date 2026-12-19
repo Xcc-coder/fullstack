@@ -1,6 +1,6 @@
 # miniShop 分类调试前端
 
-这是 `D:\miniShop` 的 Vue 3 + Vite 页面。登录页在 `/login`，分类页在 `/`，商品页在 `/products`。
+这是 `D:\miniShop` 的 Vue 3 + Vite 页面。登录页在 `/login`，分类页在 `/`，商品页在 `/products`，用户管理在 `/users`，角色管理在 `/roles`。
 
 ## 安装依赖
 
@@ -26,6 +26,8 @@ npm run dev
    - 登录：`http://localhost:5173/login`
    - 分类：`http://localhost:5173/`
    - 商品列表、详情、新增、修改和删除：`http://localhost:5173/products`
+   - 用户管理：`http://localhost:5173/users`
+   - 角色管理：`http://localhost:5173/roles`
    - 或把上面的 localhost 换成 `127.0.0.1`
    - 未登录访问分类页或商品页，会先跳到登录页
 
@@ -41,7 +43,8 @@ axios 的 `baseURL` 是相对路径 `/api`。
 商品列表分页：`GET /api/products/list?page=1&size=10`。`data` 为 `{ records, total, page, size }`。分类列表仍返回全量。
 登录：`POST /api/auth/login`。成功后前端保存 token，后续请求带 `Authorization: Bearer ...`。分类和商品接口，包括列表，都需要登录。
 退出：顶栏点「退出」会 `POST /api/auth/logout`。后端把当前 token 的 jti 写入 Redis 黑名单后，再用这张 token 会 401。请确认 Redis 已启动。
-改完后端后，需要在 IDEA 里重启 MiniShopApplication，再刷新前端页面。先在 Navicat 执行 `sql/user.sql` 和 `sql/seed-user.sql`。
+用户管理：`GET /api/users/list`，新增 `POST /api/users/create`。角色管理：`GET /api/roles/list`。权限点只读：`GET /api/permissions/list`。
+改完后端后，需要在 IDEA 里重启 MiniShopApplication，再刷新前端页面。先在 Navicat 执行 `sql/user.sql` 和 `sql/seed-user.sql`。用户和角色管理还需要执行 `sql/seed-user-role-admin.sql`，然后让 admin 重新登录。
 
 ## 编译校验
 

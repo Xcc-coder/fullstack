@@ -31,6 +31,7 @@ import java.util.stream.Collectors;
  * 按 id 查询、修改、删除分类时找不到分类，都会抛 CategoryNotFoundException，这里统一转成 404。
  * 新增、修改商品时，如果 categoryId 对应的分类不存在或已删除，走 CategoryNotFoundException，HTTP 404。
  * 查询、修改、删除商品时，如果商品 id 不存在或已删除，走 ProductNotFoundException，HTTP 404。
+ * 查询、修改、删除用户或角色时，如果 id 不存在或已删除，分别走 UserNotFoundException、RoleNotFoundException，HTTP 404。
  * 字段校验失败、缺参数、类型不对、JSON 读不进去时，这里统一返回 400。
  */
 // 只处理本项目业务 Controller。Knife4j / springdoc 的文档接口不走这里，避免文档页被统一返回体包住。
@@ -60,6 +61,32 @@ public class ApiExceptionAdvice {
     @ExceptionHandler(ProductNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiResult<Void> handleProductNotFound(ProductNotFoundException ex) {
+        return ApiResult.fail(404, ex.getMessage());
+    }
+
+    /**
+     * 用户找不到时返回 404。
+     * JSON 例如：{"code":404,"message":"用户不存在或已删除，id=99","data":null}
+     *
+     * @param ex 用户未找到异常
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(UserNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ApiResult<Void> handleUserNotFound(UserNotFoundException ex) {
+        return ApiResult.fail(404, ex.getMessage());
+    }
+
+    /**
+     * 角色找不到时返回 404。
+     * 给用户分配角色时，如果 roleId 无效，走的是 400，不会进这里。
+     *
+     * @param ex 角色未找到异常
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(RoleNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ApiResult<Void> handleRoleNotFound(RoleNotFoundException ex) {
         return ApiResult.fail(404, ex.getMessage());
     }
 

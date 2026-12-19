@@ -1,7 +1,7 @@
 <script setup>
 // 根组件：顶栏 + 路由出口。
-// 未登录时顶栏只留品牌名。登录后显示分类、商品、购物车、订单、权限、用户名和退出。
-// 分类、商品菜单按列表权限显示：没有 category:list 就看不到「分类」。
+// 未登录时顶栏只留品牌名。登录后显示分类、商品、购物车、订单、用户、角色、权限、用户名和退出。
+// 分类、商品、用户、角色菜单按列表权限显示：没有对应 list 权限就看不到入口。
 // 购物车只要求登录，登录后就能打开。件数来自购物车 store，加购后顶栏会跟着变。
 import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -16,8 +16,11 @@ const cart = useCartStore()
 const { isLoggedIn, username, loggingOut } = storeToRefs(auth)
 const { totalQuantity } = storeToRefs(cart)
 
+// 顶栏菜单按列表权限显示。viewer 没有 user:list、role:list，所以看不到「用户」「角色」。
 const canSeeCategories = () => auth.hasPermission('category:list')
 const canSeeProducts = () => auth.hasPermission('product:list')
+const canSeeUsers = () => auth.hasPermission('user:list')
+const canSeeRoles = () => auth.hasPermission('role:list')
 
 async function onLogout() {
   // 先让后端把当前 token 写入黑名单，再清本地会话。这样旧 token 不能继续调接口。
@@ -46,7 +49,7 @@ watch(
     <header class="sticky top-0 z-20 border-b border-black/8 bg-white/72 backdrop-blur-xl">
       <div class="mx-auto flex h-12 w-[min(1080px,calc(100%-48px))] items-center justify-between gap-4 max-[760px]:w-[min(1080px,calc(100%-32px))]">
         <router-link :to="isLoggedIn ? '/' : '/login'" class="text-[17px] font-semibold tracking-tight text-ink no-underline">miniShop</router-link>
-        <nav v-if="isLoggedIn" class="flex items-center gap-4 text-[13px] max-[760px]:gap-3">
+        <nav v-if="isLoggedIn" class="flex min-w-0 items-center gap-4 overflow-x-auto text-[13px] max-[760px]:gap-3">
           <router-link
             v-if="canSeeCategories()"
             to="/"
@@ -76,6 +79,22 @@ watch(
             :class="route.path === '/orders' || route.path.startsWith('/orders/') ? 'text-ink' : 'text-mute'"
           >
             订单
+          </router-link>
+          <router-link
+            v-if="canSeeUsers()"
+            to="/users"
+            class="no-underline"
+            :class="route.path === '/users' ? 'text-ink' : 'text-mute'"
+          >
+            用户
+          </router-link>
+          <router-link
+            v-if="canSeeRoles()"
+            to="/roles"
+            class="no-underline"
+            :class="route.path === '/roles' ? 'text-ink' : 'text-mute'"
+          >
+            角色
           </router-link>
           <router-link
             to="/access"

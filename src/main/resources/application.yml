@@ -59,6 +59,25 @@ server:
   #        扣库存 SQL：UPDATE product SET stock = stock - n WHERE id = ? AND stock >= n AND status = 1 AND deleted = 0。
   #        影响行数为 0 表示库存不够或商品已不可买，整单回滚。
   #        取消只允许待支付订单。成功后 status=40，并按明细把库存加回去。重复取消应失败，库存不能加两次。
+  # 用户 / 角色管理。请先在 Navicat 执行 sql/seed-user-role-admin.sql，然后让 admin 重新登录。
+  #   GET  http://localhost:8080/api/users/list
+  #   GET  http://localhost:8080/api/users/get?id=1
+  #   GET  http://localhost:8080/api/users/role-options
+  #   POST http://localhost:8080/api/users/create
+  #        JSON：{"username":"ops","password":"ops123","roleIds":[2]}
+  #   POST http://localhost:8080/api/users/update
+  #        JSON：{"id":3,"username":"ops","password":"","roleIds":[2]}
+  #   POST http://localhost:8080/api/users/delete  JSON：{"id":3}
+  #   GET  http://localhost:8080/api/roles/list
+  #   GET  http://localhost:8080/api/roles/get?id=1
+  #   POST http://localhost:8080/api/roles/create
+  #        JSON：{"code":"OPS","name":"运营","permissionIds":[1,2,6,7]}
+  #   POST http://localhost:8080/api/roles/update
+  #        JSON：{"id":3,"name":"运营专员","permissionIds":[1,2,6,7]}
+  #   POST http://localhost:8080/api/roles/delete  JSON：{"id":3}
+  #   GET  http://localhost:8080/api/permissions/list
+  #        返回结果不含密码。viewer 调这些接口应返回 403。
+  #        不能删除当前登录账号，也不能去掉最后一个管理员。内置 ADMIN、VIEWER 角色不能删除。
   # 业务接口成功和失败都返回 { "code": 200, "message": "...", "data": ... }。
   # 成功 code 固定 200。失败 code 与 HTTP 状态对应，data 为 null。
   # /doc.html、/v3/api-docs、/swagger-ui 不包装，文档页仍返回原来的内容。

@@ -8,9 +8,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 /**
  * 注册登录拦截器和权限拦截器。
  * <p>
- * 登录拦截器覆盖分类、商品、购物车、订单全部接口，以及 /api/auth/me、/api/auth/logout。
+ * 登录拦截器覆盖分类、商品、购物车、订单、用户、角色、权限全部接口，以及 /api/auth/me、/api/auth/logout。
  * 列表也拦截，所以未登录打不开分类列表、商品列表、购物车和订单。
- * 权限拦截器只覆盖分类、商品接口。购物车和订单是当前用户自己的数据，只要求登录。
+ * 权限拦截器覆盖分类、商品、用户、角色、权限接口。购物车和订单是当前用户自己的数据，只要求登录。
  * /api/auth/me、/api/auth/logout 也只要求登录，不要求额外权限。
  * 登录接口、健康检查、Knife4j 文档路径排除在外，文档页仍可直接打开。
  * <p>
@@ -40,6 +40,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/api/categories/**", "/api/products/**", "/api/cart/**", "/api/orders/**",
+                        "/api/users/**", "/api/roles/**", "/api/permissions/**",
                         "/api/auth/me", "/api/auth/logout")
                 .excludePathPatterns(
                         "/api/auth/login",
@@ -58,7 +59,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
         // 权限检查放在登录之后。order 数字越小越先执行。
         registry.addInterceptor(permissionInterceptor)
-                .addPathPatterns("/api/categories/**", "/api/products/**")
+                .addPathPatterns("/api/categories/**", "/api/products/**",
+                        "/api/users/**", "/api/roles/**", "/api/permissions/**")
                 .order(2);
     }
 }

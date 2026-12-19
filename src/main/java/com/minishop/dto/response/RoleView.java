@@ -4,8 +4,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 /**
- * 返回给前端的角色信息。
+ * 登录后返回给前端的角色信息。
  * 只带 code 和 name：code 给程序判断，name 给页面显示。不返回数据库内部字段。
+ * 管理端需要角色主键时，使用 RoleOptionView 或 RoleViewDetail。
  */
 @Data
 @Schema(description = "当前用户的一个角色")
