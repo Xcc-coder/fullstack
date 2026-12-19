@@ -20,7 +20,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
      *       不会因为缓存失败把接口打成 500。
      *       购物车也走 StringRedisTemplate，用 Hash 按用户保存商品 id 和数量。
      *       购物车数据只在 Redis 里，Redis 没开时购物车接口会失败，不会假装成空购物车。
-     *       下单成功后会清空当前用户的购物车 Hash。</li>
+     *       下单成功后会清空当前用户的购物车 Hash。
+     *       退出登录会把当前 JWT 的 jti 写入 Redis 黑名单，TTL 等于 token 剩余有效时间。</li>
  *   <li>@MapperScan 告诉 MyBatis Plus：去 com.minishop.mapper 包里找 Mapper 接口，
  *       给它们生成代理对象，后面 Service 才能注入 CategoryMapper / ProductMapper /
  *       ShopOrderMapper / OrderItemMapper。

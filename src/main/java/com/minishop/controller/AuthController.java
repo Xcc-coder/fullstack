@@ -29,11 +29,12 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>
  * 查询用 GET，提交用 POST。
  * POST /api/auth/login 不需要 token。
- * GET /api/auth/me 需要 token。
+ * GET /api/auth/me、POST /api/auth/logout 需要 token。
+ * 退出成功后，当前 token 的 jti 会进入 Redis 黑名单，再用这张 token 访问业务接口会 401。
  * 成功和失败都走统一返回体。
  */
 @RestController
-@Tag(name = "登录", description = "登录和当前用户。登录提交 POST，当前用户查询 GET。")
+@Tag(name = "登录", description = "登录、当前用户和退出。登录、退出提交 POST，当前用户查询 GET。")
 @RequestMapping("/api/auth")
 public class AuthController {
 
@@ -81,5 +82,27 @@ public class AuthController {
     public ApiResult<AuthMeResult> me(HttpServletRequest request) {
         String username = (String) request.getAttribute(AuthInterceptor.ATTR_USERNAME);
         return ApiResult.ok(authService.me(username));
+    }
+
+    /**
+     * 退出登录。
+     * POST /api/auth/logout
+     * 没有请求体。当前 token 从 Authorization 头读取，拦截器已经校验过。
+     *
+     * @param request 用来读取拦截器放入的 token
+     * @return 统一返回体
+     */
+    @Operation(summary = "退出登录", description = "需要登录。成功后当前 token 进入 Redis 黑名单，再用这张 token 访问需登录接口会 401。未登录 401。Redis 不可用时 500。")
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "退出成功", content = @Content(schema = @Schema(implementation = ApiResult.class))),
+            @ApiResponse(responseCode = "401", description = "请先登录", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
+            @ApiResponse(responseCode = "500", description = "Redis 不可用，退出没有完成", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))
+    })
+    @PostMapping("/logout")
+    public ApiResult<Void> logout(HttpServletRequest request) {
+        String token = (String) request.getAttribute(AuthInterceptor.ATTR_TOKEN);
+        authService.logout(token);
+        return ApiResult.ok("已退出登录", null);
     }
 }

@@ -14,11 +14,12 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
  * 这里再显式注册一份 RedisTemplate，把 key / value 都设成字符串序列化，
  * 用 redis-cli 直接 GET 商品列表缓存时能看到 JSON，而不是 JDK 序列化后的乱码。
  * <p>
- * 商品列表缓存和购物车都注入 StringRedisTemplate。
+ * 商品列表缓存、购物车、JWT 黑名单都注入 StringRedisTemplate。
  * 列表缓存用 String 存 JSON。购物车用 Hash：一个用户一把 key，field 是商品 id，value 是数量。
  * Hash 的 field / value 同样按字符串序列化，redis-cli 里执行 HGETALL 能直接看到数字。
+ * 退出登录用 String：key 为 minishop:jwt:deny:{jti}，TTL 等于 token 剩余有效时间。
  * <p>
- * 这一步不做：登录态进 Redis、分布式锁、缓存击穿互斥、下单扣库存。
+ * 这一步不做：分布式锁、缓存击穿互斥。
  */
 @Configuration
 public class RedisConfig {

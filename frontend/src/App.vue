@@ -13,14 +13,15 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const cart = useCartStore()
-const { isLoggedIn, username } = storeToRefs(auth)
+const { isLoggedIn, username, loggingOut } = storeToRefs(auth)
 const { totalQuantity } = storeToRefs(cart)
 
 const canSeeCategories = () => auth.hasPermission('category:list')
 const canSeeProducts = () => auth.hasPermission('product:list')
 
-function onLogout() {
-  auth.clearSession()
+async function onLogout() {
+  // 先让后端把当前 token 写入黑名单，再清本地会话。这样旧 token 不能继续调接口。
+  await auth.logout()
   cart.reset()
   router.replace('/login')
 }
@@ -85,11 +86,12 @@ watch(
           </router-link>
           <span class="max-w-[8em] truncate text-mute">{{ username }}</span>
           <button
-            class="h-8 w-auto shrink-0 cursor-pointer rounded-full border-0 bg-[#e8e8ed] px-3 text-[13px] text-ink"
+            class="h-8 w-auto shrink-0 cursor-pointer rounded-full border-0 bg-[#e8e8ed] px-3 text-[13px] text-ink disabled:cursor-not-allowed disabled:opacity-40"
             type="button"
+            :disabled="loggingOut"
             @click="onLogout"
           >
-            退出
+            {{ loggingOut ? '退出中…' : '退出' }}
           </button>
         </nav>
       </div>

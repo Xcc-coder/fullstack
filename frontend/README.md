@@ -40,6 +40,7 @@ axios 的 `baseURL` 是相对路径 `/api`。
 业务接口统一返回 `{ code, message, data }`。成功 `code=200`。axios 拦截器在成功时把 `data` 交给页面，失败时抛出 `message`。
 商品列表分页：`GET /api/products/list?page=1&size=10`。`data` 为 `{ records, total, page, size }`。分类列表仍返回全量。
 登录：`POST /api/auth/login`。成功后前端保存 token，后续请求带 `Authorization: Bearer ...`。分类和商品接口，包括列表，都需要登录。
+退出：顶栏点「退出」会 `POST /api/auth/logout`。后端把当前 token 的 jti 写入 Redis 黑名单后，再用这张 token 会 401。请确认 Redis 已启动。
 改完后端后，需要在 IDEA 里重启 MiniShopApplication，再刷新前端页面。先在 Navicat 执行 `sql/user.sql` 和 `sql/seed-user.sql`。
 
 ## 编译校验

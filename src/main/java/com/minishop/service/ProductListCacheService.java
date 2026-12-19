@@ -18,7 +18,8 @@ import java.util.List;
 /**
  * 商品列表的 Redis 缓存。
  * <p>
- * 只缓存 GET /api/products/list 的分页结果，不缓存详情，也不把登录态放进 Redis。
+ * 只缓存 GET /api/products/list 的分页结果，不缓存详情。
+ * JWT 原文不放进这份缓存。退出后的作废名单由 JwtDenyRedisService 单独保存。
  * 读写流程：
  * <ol>
  *   <li>按 page、size、categoryId、status 拼出缓存 key。</li>

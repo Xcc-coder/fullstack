@@ -2,6 +2,8 @@ package com.minishop.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.minishop.dto.response.ApiResult;
+import com.minishop.exception.JwtDenyUnavailableException;
+import com.minishop.service.JwtDenyRedisService;
 import io.jsonwebtoken.Claims;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,9 +17,9 @@ import java.nio.charset.StandardCharsets;
 /**
  * 登录拦截器。
  * <p>
- * 分类、商品、购物车、订单接口，以及 GET /api/auth/me，都要求已经登录。
+ * 分类、商品、购物车、订单接口，以及 GET /api/auth/me、POST /api/auth/logout，都要求已经登录。
  * 列表也要求登录：这一步没有公开商城首页，分类页、商品页、购物车和订单都按登录后使用。
- * 未登录、token 缺失、过期或签名不对时，直接写统一返回体，code=401，不再进入 Controller。
+ * 未登录、token 缺失、过期、签名不对，或 jti 已在 Redis 黑名单里时，直接写统一返回体，code=401，不再进入 Controller。
  * 登录通过后，分类、商品接口还会再走权限拦截器。没有对应权限时返回 403，不是 401。
  * 购物车和订单只要求登录：每个用户只能操作自己的数据，不另挂商品管理权限。
  * <p>
@@ -42,10 +44,21 @@ public class AuthInterceptor implements HandlerInterceptor {
     public static final String ATTR_USER_ID = "loginUserId";
 
     /**
+     * 请求属性名。退出登录时从这里取出当前 token。
+     */
+    public static final String ATTR_TOKEN = "loginToken";
+
+    /**
      * 解析 token。
      */
     @Resource
     private JwtUtil jwtUtil;
+
+    /**
+     * 已退出 token 的 Redis 黑名单。
+     */
+    @Resource
+    private JwtDenyRedisService jwtDenyRedisService;
 
     /**
      * 把 401 JSON 写回浏览器。
@@ -74,9 +87,25 @@ public class AuthInterceptor implements HandlerInterceptor {
 
         try {
             Claims claims = jwtUtil.parseToken(token);
+            String jti = claims.getId();
+            // 旧 token 没有 jti，无法判断是否已经退出。这一步要求重新登录，拿到带 jti 的新 token。
+            if (jti == null || jti.isBlank()) {
+                writeUnauthorized(response, "请先登录");
+                return false;
+            }
+            // 黑名单命中：签名和过期时间都还对，但这张 token 已经退出。
+            if (jwtDenyRedisService.isDenied(jti)) {
+                writeUnauthorized(response, "请先登录");
+                return false;
+            }
             request.setAttribute(ATTR_USER_ID, claims.getSubject());
             request.setAttribute(ATTR_USERNAME, claims.get("username", String.class));
+            request.setAttribute(ATTR_TOKEN, token);
             return true;
+        } catch (JwtDenyUnavailableException ex) {
+            // 查不了黑名单时不能放行，否则已退出的 token 会重新生效。
+            writeUnauthorized(response, "登录校验暂时不可用，请确认 Redis 已启动");
+            return false;
         } catch (Exception ex) {
             // 过期、伪造、格式不对，都按未登录处理，不把内部异常原文给用户。
             writeUnauthorized(response, "请先登录");

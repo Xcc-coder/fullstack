@@ -71,7 +71,7 @@ export function formatBackendError(status, body) {
  */
 function handleUnauthorized(config) {
   const url = config && config.url ? String(config.url) : ''
-  if (url.includes('/auth/login')) {
+  if (url.includes('/auth/login') || url.includes('/auth/logout')) {
     return
   }
   // 这里不引用 store / router，避免和登录模块互相导入形成环。

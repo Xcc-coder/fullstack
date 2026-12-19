@@ -8,9 +8,12 @@ import com.minishop.dto.response.LoginResult;
 import com.minishop.entity.User;
 import com.minishop.exception.UnauthorizedException;
 import com.minishop.mapper.UserMapper;
+import io.jsonwebtoken.Claims;
 import jakarta.annotation.Resource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+
+import java.time.Duration;
 
 /**
  * 登录业务。
@@ -19,6 +22,7 @@ import org.springframework.stereotype.Service;
  * 用户不存在、已删除、密码不对，都抛同一句「用户名或密码错误」。
  * 校验通过后签发 JWT，并带上当前角色和权限。
  * 角色权限不写进 token：每次 /me 和业务请求都按库里的关联再查一遍。
+ * 退出登录时把当前 token 的 jti 写入 Redis 黑名单。之后再用这张 token，拦截器会按未登录处理。
  */
 @Service
 public class AuthService {
@@ -46,6 +50,12 @@ public class AuthService {
      */
     @Resource
     private PermissionService permissionService;
+
+    /**
+     * 已退出 token 的 Redis 黑名单。
+     */
+    @Resource
+    private JwtDenyRedisService jwtDenyRedisService;
 
     /**
      * 登录。
@@ -100,5 +110,32 @@ public class AuthService {
         result.setRoles(permissionService.listRoles(user.getId()));
         result.setPermissions(permissionService.listPermissions(user.getId()));
         return result;
+    }
+
+    /**
+     * 退出登录。
+     * <p>
+     * 把当前 token 的 jti 写入 Redis，TTL 等于这张 token 还剩的有效时间。
+     * 过期后黑名单自动消失，不必永久保存。
+     * 没有 jti 的旧 token 无法加入黑名单，按未登录处理，让用户重新登录拿到带 jti 的新 token。
+     *
+     * @param token 当前请求带来的 JWT
+     */
+    public void logout(String token) {
+        if (token == null || token.isBlank()) {
+            throw new UnauthorizedException("请先登录");
+        }
+        Claims claims;
+        try {
+            claims = jwtUtil.parseToken(token);
+        } catch (Exception ex) {
+            throw new UnauthorizedException("请先登录");
+        }
+        String jti = claims.getId();
+        if (jti == null || jti.isBlank()) {
+            throw new UnauthorizedException("请先登录");
+        }
+        Duration ttl = jwtUtil.remainingTtl(claims);
+        jwtDenyRedisService.deny(jti, ttl);
     }
 }

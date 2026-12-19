@@ -19,6 +19,9 @@ server:
   #   GET  http://localhost:8080/health
   #   POST http://localhost:8080/api/auth/login  JSON：{"username":"admin","password":"..."}
   #   GET  http://localhost:8080/api/auth/me  请求头 Authorization: Bearer <token>
+  #   POST http://localhost:8080/api/auth/logout  请求头 Authorization: Bearer <token>
+  #        退出后当前 token 进入 Redis 黑名单。再用旧 token 调 /api/auth/me 应返回 401。
+  #        redis-cli 可查看：KEYS minishop:jwt:deny:*
   # 分类、商品接口都需要登录，列表也一样。未登录返回 code=401。
   # 登录后 /api/auth/me 会返回 roles、permissions。分类、商品接口再按权限拦截，无权限返回 code=403。
   # 分类接口约定：查询用 GET，提交用 POST，不用 PUT / DELETE。
@@ -89,12 +92,14 @@ spring:
     password: local@123
 
   # ---------------------------------------------------------------------------
-  # Redis。商品列表缓存和购物车都用这一段。请你自己在 Docker 里启动 Redis，本配置默认连本机。
+  # Redis。商品列表缓存、购物车、退出登录黑名单都用这一段。请你自己在 Docker 里启动 Redis，本配置默认连本机。
   # 启动类已经不再排除 Redis 自动配置。
   # 列表查询连不上 Redis 时会退回查 MySQL，接口不会因为缓存失败直接 500。
   # 购物车数据只存在 Redis Hash 里。Redis 没开时，购物车接口会失败，不会返回空列表冒充成功。
+  # 退出登录会把当前 token 的 jti 写入 minishop:jwt:deny:{jti}，TTL 等于 token 剩余有效时间。
+  # Redis 没开时，需登录接口无法核对黑名单，会按未登录处理；退出接口会失败。
   # 想验证「第二次命中缓存」，需要 Redis 已经在跑，并且 host / port / 密码和容器一致。
-  # 这一步不做登录态进 Redis。下单成功后会 DEL 当前用户的购物车 key。
+  # 下单成功后会 DEL 当前用户的购物车 key。
   # ---------------------------------------------------------------------------
   data:
     redis:
@@ -145,6 +150,7 @@ springdoc:
 # secret 用来签发和校验 JWT。HS256 要求至少 32 个字符。
 # 这是本地学习用的密钥，不是生产密钥。以后如果部署到公网，应换成你自己的长随机串，并且不要提交到公开仓库。
 # expire-hours：token 有效小时数。过期后前端会收到 401，需要重新登录。
+# 退出登录后，即使还没到过期时间，这张 token 也不能再用。
 minishop:
   jwt:
     secret: miniShopLocalLearnJwtSecretKey32b

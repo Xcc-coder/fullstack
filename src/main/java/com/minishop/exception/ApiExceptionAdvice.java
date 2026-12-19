@@ -225,6 +225,19 @@ public class ApiExceptionAdvice {
     }
 
     /**
+     * JWT 黑名单读写 Redis 失败时返回 500。
+     * 退出登录如果没写进 Redis，不能告诉用户已经退出。
+     *
+     * @param ex JWT 黑名单不可用异常
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(JwtDenyUnavailableException.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public ApiResult<Void> handleJwtDenyUnavailable(JwtDenyUnavailableException ex) {
+        return ApiResult.fail(500, ex.getMessage());
+    }
+
+    /**
      * 未登录或登录失败时返回 401。
      * 登录失败固定「用户名或密码错误」。缺少 token 时是「请先登录」。
      *
