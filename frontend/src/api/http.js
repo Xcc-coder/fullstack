@@ -1,5 +1,5 @@
 /**
- * axios 实例。分类、商品、登录请求都从这里发出。
+ * axios 实例。分类、商品、购物车、订单、登录请求都从这里发出。
  *
  * baseURL 用相对路径 /api：
  * - 开发时浏览器请求当前 Vite 源，例如 http://localhost:5173/api/categories/list

@@ -1,13 +1,14 @@
 /**
  * 路由表。
  * /login 是登录页。
- * / 是分类页，/products 是商品页，/cart 是购物车页，/access 是当前角色权限调试页。
+ * / 是分类页，/products 是商品页，/cart 是购物车页，/orders/:id 是订单详情，/access 是当前角色权限调试页。
  * 未登录会先被带到登录页。
  */
 import { createRouter, createWebHistory } from 'vue-router'
 import CategoryDebugView from '../views/CategoryDebugView.vue'
 import ProductCreateView from '../views/ProductCreateView.vue'
 import CartView from '../views/CartView.vue'
+import OrderView from '../views/OrderView.vue'
 import AccessDebugView from '../views/AccessDebugView.vue'
 import LoginView from '../views/LoginView.vue'
 import { useAuthStore } from '../stores/auth.js'
@@ -40,6 +41,12 @@ const router = createRouter({
       name: 'cart',
       // 当前登录用户的购物车。只要求登录，不另挂商品管理权限。
       component: CartView,
+    },
+    {
+      path: '/orders/:id',
+      name: 'order-detail',
+      // 当前登录用户自己的订单详情。只要求登录。这一步还没有订单列表页。
+      component: OrderView,
     },
     {
       path: '/access',

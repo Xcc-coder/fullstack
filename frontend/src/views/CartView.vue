@@ -2,11 +2,13 @@
 // 购物车页。数据来自当前登录用户的 Redis Hash。
 // 调用 GET /api/cart/list、POST /api/cart/update、POST /api/cart/delete。
 // 数量加减会提交修改后的数量。减到 1 再减，会询问是否删除。
-// 这一步还没有下单按钮，只把购物车本身做通。
+// 「提交订单」调用 POST /api/orders/create。成功后跳到订单详情。这一步还没有支付。
 import { onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useCartStore } from '../stores/cart.js'
 
+const router = useRouter()
 const cart = useCartStore()
 const {
   items,
@@ -21,6 +23,8 @@ const {
   isEmpty,
   hasUnavailable,
 } = storeToRefs(cart)
+
+const canCheckout = () => !saving.value && !listLoading.value && !isEmpty.value && !hasUnavailable.value
 
 function formatMoney(value) {
   if (value == null || value === '') {
@@ -81,6 +85,28 @@ async function onDelete(item) {
   }
 }
 
+async function onCheckout() {
+  if (!canCheckout()) {
+    return
+  }
+  const confirmed = window.confirm(`确定提交订单吗？合计 ${formatMoney(totalAmount.value)}，共 ${totalQuantity.value} 件。`)
+  if (!confirmed) {
+    return
+  }
+  try {
+    const order = await cart.checkout()
+    // 订单已生成但购物车没清掉时，留在本页看提示，避免用户以为购物车已经空了。
+    if (order && order.cartCleared === false) {
+      return
+    }
+    if (order && order.id != null) {
+      await router.push(`/orders/${order.id}`)
+    }
+  } catch {
+    // 错误已经写进 store。下单失败时购物车应保持原样。
+  }
+}
+
 onMounted(async () => {
   await cart.loadList()
 })
@@ -92,7 +118,7 @@ onMounted(async () => {
       <p class="mb-3 text-[19px] text-mute max-[760px]:text-[15px]">miniShop</p>
       <h1 class="m-0 text-[48px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink max-[760px]:text-[36px]">购物车</h1>
       <p class="mx-auto mt-4 mb-0 max-w-[28em] text-[18px] leading-relaxed text-mute max-[760px]:text-[16px]">
-        这里是当前登录账号自己的购物车。换一个账号登录，看到的是另一份数据。
+        这里是当前登录账号自己的购物车。确认商品和数量后可以提交订单。换一个账号登录，看到的是另一份数据。
       </p>
     </section>
 
@@ -204,8 +230,16 @@ onMounted(async () => {
             <div>
               <p class="m-0 text-[14px] text-mute">共 {{ totalQuantity }} 件</p>
               <p class="mt-2 mb-0 text-[28px] font-semibold tracking-tight text-ink">{{ formatMoney(totalAmount) }}</p>
-              <p class="mt-2 mb-0 text-[13px] text-mute">合计只统计当前可购买的商品。下单功能后面再做。</p>
+              <p class="mt-2 mb-0 text-[13px] text-mute">合计只统计当前可购买的商品。提交后会扣减库存，订单进入待支付。</p>
             </div>
+            <button
+              class="h-11 min-w-[140px] cursor-pointer rounded-full border-0 bg-brand px-6 text-[15px] text-white disabled:cursor-not-allowed disabled:opacity-40"
+              type="button"
+              :disabled="!canCheckout()"
+              @click="onCheckout"
+            >
+              {{ saving ? '正在提交…' : '提交订单' }}
+            </button>
           </div>
         </section>
       </template>

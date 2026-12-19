@@ -45,6 +45,11 @@ server:
   #   POST http://localhost:8080/api/cart/delete  JSON：{"productId":1}
   #        可用 redis-cli 查看：HGETALL minishop:cart:1
   #        admin 的用户 id 以库里 user 表为准，不一定是 1。
+  # 订单接口都需要登录。请先在 Navicat 执行 sql/order.sql。下单不传商品列表，以当前用户购物车为准。
+  #   POST http://localhost:8080/api/orders/create
+  #   GET  http://localhost:8080/api/orders/get?id=1
+  #        成功后 shop_order / order_item 有新行，product.stock 减少，Redis 购物车应被清空。
+  #        写订单、写明细、扣库存包在同一个事务里。中途失败会回滚，购物车保持原样。
   # 业务接口成功和失败都返回 { "code": 200, "message": "...", "data": ... }。
   # 成功 code 固定 200。失败 code 与 HTTP 状态对应，data 为 null。
   # /doc.html、/v3/api-docs、/swagger-ui 不包装，文档页仍返回原来的内容。
@@ -83,7 +88,7 @@ spring:
   # 列表查询连不上 Redis 时会退回查 MySQL，接口不会因为缓存失败直接 500。
   # 购物车数据只存在 Redis Hash 里。Redis 没开时，购物车接口会失败，不会返回空列表冒充成功。
   # 想验证「第二次命中缓存」，需要 Redis 已经在跑，并且 host / port / 密码和容器一致。
-  # 这一步不做登录态进 Redis，也不做下单。
+  # 这一步不做登录态进 Redis。下单成功后会 DEL 当前用户的购物车 key。
   # ---------------------------------------------------------------------------
   data:
     redis:

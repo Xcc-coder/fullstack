@@ -27,7 +27,7 @@ import java.util.Map;
  * <p>
  * 购物车属于「当前登录用户自己的数据」，所以接口只要求登录，不另挂商品管理权限。
  * viewer 账号也可以把自己能看到的上架商品加入购物车。
- * 这一步不做下单、不做扣库存、不做事务。
+ * 下单、扣库存、事务在 OrderService / OrderWriteService。购物车这一层仍然只改 Redis Hash。
  */
 @Service
 public class CartService {

@@ -21,11 +21,14 @@ import java.util.Map;
  *   <li>field：商品 id，例如 {@code 1}。</li>
  *   <li>value：购买数量，例如 {@code 2}。</li>
  * </ul>
+ * 下单成功后会 DEL 整把 key，购物车清空。
+ * 清空必须发生在订单事务提交之后，不能和 MySQL 写操作绑在同一个数据库事务里。
  * 对应 redis-cli 命令大致是：
  * <pre>
  * HSET minishop:cart:1 1 2
  * HGETALL minishop:cart:1
  * HDEL minishop:cart:1 1
+ * DEL minishop:cart:1
  * </pre>
  * 商品名称、价格不放进 Redis。那些字段会变，列表时再查 MySQL。
  * <p>
@@ -130,6 +133,23 @@ public class CartRedisService {
             stringRedisTemplate.opsForHash().put(key, String.valueOf(productId), String.valueOf(quantity));
         } catch (Exception ex) {
             log.error("写入购物车失败。key={} productId={} quantity={}", key, productId, quantity, ex);
+            throw new CartUnavailableException("购物车暂时不可用，请确认 Redis 已启动", ex);
+        }
+    }
+
+    /**
+     * 清空某个用户的整份购物车。
+     * 对应 DEL key。下单成功、MySQL 事务已经提交之后才调用。
+     * key 本来就不存在时，Redis 也视为成功，不必先 HGETALL。
+     *
+     * @param userId 当前登录用户 id
+     */
+    public void clear(Long userId) {
+        String key = buildKey(userId);
+        try {
+            stringRedisTemplate.delete(key);
+        } catch (Exception ex) {
+            log.error("清空购物车失败。key={}", key, ex);
             throw new CartUnavailableException("购物车暂时不可用，请确认 Redis 已启动", ex);
         }
     }

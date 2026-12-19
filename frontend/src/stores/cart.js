@@ -1,7 +1,7 @@
 /**
  * 购物车 Pinia 仓库。
  * 列表、件数、金额、加载和错误都放这里。
- * 顶栏件数、商品页加购、购物车页改数量和删除，都走同一份状态，避免三个地方各记一份。
+ * 顶栏件数、商品页加购、购物车页改数量、删除和下单，都走同一份状态，避免几个地方各记一份。
  *
  * 后端 add / update 成功后会直接返回最新列表，这里用返回值覆盖本地，不必再请求一次 list。
  * delete 成功后接口只返回被删的 productId，所以删完要重新拉列表。
@@ -9,6 +9,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { addCartItem, deleteCartItem, listCart, updateCartItem } from '../api/cart.js'
+import { createOrder } from '../api/orders.js'
 
 export const useCartStore = defineStore('cart', () => {
   // 当前用户购物车明细。没有商品时是空数组。
@@ -23,7 +24,7 @@ export const useCartStore = defineStore('cart', () => {
   const lastSuccess = ref('')
 
   const isEmpty = computed(() => !listLoading.value && !listError.value && items.value.length === 0)
-  // 有不可购买的行时，页面提示先删掉或改数量。这一步还没有结算。
+  // 有不可购买的行时，页面提示先删掉或改数量。这种状态下不允许提交订单。
   const hasUnavailable = computed(() => items.value.some((item) => item && item.available === false))
 
   function clearFeedback() {
@@ -125,6 +126,33 @@ export const useCartStore = defineStore('cart', () => {
   }
 
   /**
+   * 用当前购物车提交订单。
+   * 成功后后端会扣库存，并尽量清空 Redis 购物车。这里再拉一次列表，顶栏件数才会变成 0。
+   * 如果订单已生成但购物车没清掉，仍返回订单，同时留下提示。
+   *
+   * @returns {Promise<any>} 新订单详情
+   */
+  async function checkout() {
+    clearFeedback()
+    saving.value = true
+    try {
+      const order = await createOrder()
+      await loadList()
+      if (order && order.cartCleared === false) {
+        lastSuccess.value = '订单已提交，但购物车没有清空。请刷新购物车核对。'
+      } else {
+        lastSuccess.value = '订单已提交'
+      }
+      return order
+    } catch (error) {
+      captureError(error)
+      throw error
+    } finally {
+      saving.value = false
+    }
+  }
+
+  /**
    * 从购物车删除一件商品。成功后重新拉列表，件数和金额才会一起更新。
    *
    * @param {number} productId 商品 id
@@ -161,6 +189,7 @@ export const useCartStore = defineStore('cart', () => {
     add,
     updateQuantity,
     remove,
+    checkout,
     reset,
     clearFeedback,
   }

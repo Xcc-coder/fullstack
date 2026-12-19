@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
  * <p>
  * 现在失败响应也走 { code, message, data }：
  * HTTP 状态仍是 400 / 401 / 403 / 404 / 500，JSON 里的 code 和 HTTP 状态对应，data 为 null。
- * 购物车业务拒绝（下架、库存不足）走 400。购物车里没有这件商品走 404。Redis 不可用走 500。
+ * 购物车和下单的业务拒绝（空车、下架、库存不足）走 400。购物车里没有这件商品、订单找不到走 404。Redis 不可用走 500。
  * 这样前端拦截器只要看 code，不必再解析 Spring 默认的 error、path、timestamp。
  * <p>
  * 按 id 查询、修改、删除分类时找不到分类，都会抛 CategoryNotFoundException，这里统一转成 404。
@@ -195,6 +195,19 @@ public class ApiExceptionAdvice {
     @ExceptionHandler(CartItemNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiResult<Void> handleCartItemNotFound(CartItemNotFoundException ex) {
+        return ApiResult.fail(404, ex.getMessage());
+    }
+
+    /**
+     * 订单找不到，或不属于当前用户时返回 404。
+     * JSON 例如：{"code":404,"message":"订单不存在，id=99","data":null}
+     *
+     * @param ex 订单未找到异常
+     * @return 统一失败结果
+     */
+    @ExceptionHandler(OrderNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ApiResult<Void> handleOrderNotFound(OrderNotFoundException ex) {
         return ApiResult.fail(404, ex.getMessage());
     }
 
