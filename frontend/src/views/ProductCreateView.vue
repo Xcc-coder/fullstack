@@ -2,10 +2,11 @@
 // 商品页：分页列表 + 详情 + 新增 + 修改 + 删除。
 // 调用 GET /api/products/list、GET /api/products/get、GET /api/categories/list、
 // POST /api/products/create、POST /api/products/update、POST /api/products/delete。
-// 列表按页显示。分类下拉仍用全量分类列表。
+// 列表按页显示。可按分类筛选，也可按商品名搜索。分类下拉仍用全量分类列表。
+// 列表和详情优先显示接口返回的 categoryName。
 // 列表刷新后会显示本次来自「缓存」还是「数据库」，用来验证 Redis 是否命中。
 // 按钮按登录后的权限显示：只读账号看不到修改、删除和提交。
-import { computed, onMounted, reactive, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProductStore } from '../stores/product.js'
 import { useAuthStore } from '../stores/auth.js'
@@ -29,6 +30,7 @@ const {
   listLoading,
   listError,
   filterCategoryId,
+  filterKeyword,
   page,
   size,
   total,
@@ -49,6 +51,9 @@ const {
   isEmpty,
 } = storeToRefs(store)
 
+// 搜索框里正在输入的文字。点「搜索」后才会写进 store.filterKeyword 并请求列表。
+const keywordInput = ref('')
+
 // 表单本地状态。提交时再转成后端需要的数字类型。
 const form = reactive({
   categoryId: '',
@@ -58,6 +63,26 @@ const form = reactive({
   status: '1',
 })
 
+/**
+ * 提交搜索。空关键字等于查看当前分类下的全部商品。
+ */
+async function onSearch() {
+  await store.searchByKeyword(keywordInput.value)
+}
+
+/**
+ * 清空搜索框，并重新拉未搜索的列表。
+ */
+async function onClearSearch() {
+  keywordInput.value = ''
+  await store.searchByKeyword('')
+}
+
+/**
+ * 把当前商品值填进表单。下拉和输入都用字符串，和 v-model 保持一致。
+ *
+ * @param {object|null} product 要回填的商品；取消修改时传 null 清空
+ */
 function fillForm(product) {
   // 把当前商品值填进表单。下拉和输入都用字符串，和 v-model 保持一致。
   form.categoryId = product && product.categoryId != null ? String(product.categoryId) : ''
@@ -67,6 +92,11 @@ function fillForm(product) {
   form.status = product && product.status != null ? String(product.status) : '1'
 }
 
+/**
+ * 把接口时间里的 T 换成空格，读起来更清楚。
+ *
+ * @param {string|null|undefined} value 接口返回的时间
+ */
 function formatTime(value) {
   // 接口返回的时间通常是 2026-12-16T23:00:00。展示时把中间的 T 换成空格，读起来更清楚。
   if (!value) {
@@ -75,6 +105,11 @@ function formatTime(value) {
   return String(value).replace('T', ' ')
 }
 
+/**
+ * 查看商品详情，并滚到详情区。
+ *
+ * @param {{id:number}} item 列表里点中的商品
+ */
 async function onView(item) {
   await store.loadDetail(item.id)
   // 窄屏时详情在列表下方。点查看后滚到详情区。
@@ -84,6 +119,11 @@ async function onView(item) {
   }
 }
 
+/**
+ * 进入修改模式，把当前值填进右侧表单。
+ *
+ * @param {object} item 列表里点中的商品
+ */
 function onEdit(item) {
   store.startEdit(item)
   fillForm(item)
@@ -94,11 +134,17 @@ function onEdit(item) {
   }
 }
 
+/** 取消修改，回到新增表单。 */
 function onCancelEdit() {
   store.cancelEdit()
   fillForm(null)
 }
 
+/**
+ * 把上架商品加入购物车。数量先固定加 1。
+ *
+ * @param {{id:number, status:number}} item 列表或详情里的商品
+ */
 async function onAddCart(item) {
   // 只允许把上架商品加入购物车。数量固定先加 1，改数量到购物车页再做。
   if (!item || item.status !== 1) {
@@ -111,6 +157,11 @@ async function onAddCart(item) {
   }
 }
 
+/**
+ * 确认后删除商品。成功后列表会刷新。
+ *
+ * @param {{id:number, name:string}} item 要删除的商品
+ */
 async function onDelete(item) {
   const confirmed = window.confirm(`确定删除商品 ${item.id}：${item.name} 吗？删除后列表里不会再显示它。`)
   if (!confirmed) {
@@ -127,6 +178,7 @@ async function onDelete(item) {
   }
 }
 
+/** 提交新增或修改。数字字段在这里从字符串转成后端需要的类型。 */
 async function onSubmit() {
   const payload = {
     categoryId: form.categoryId === '' ? null : Number(form.categoryId),
@@ -230,6 +282,34 @@ onMounted(async () => {
             </option>
           </select>
 
+          <!-- 搜索走后端 keyword，不是只过滤当前页。空着再点搜索，等于取消关键字。 -->
+          <label class="mb-2 block text-[13px] text-mute" for="filter-keyword">按商品名搜索</label>
+          <form class="mb-5 flex flex-wrap gap-2" @submit.prevent="onSearch">
+            <input
+              id="filter-keyword"
+              v-model="keywordInput"
+              class="h-12 min-w-0 flex-1 rounded-2xl border border-line bg-white px-4 text-[17px] text-ink outline-none focus:border-brand"
+              maxlength="50"
+              placeholder="例如：鼠标"
+            />
+            <button
+              class="h-12 min-w-[88px] cursor-pointer rounded-full border-0 bg-ink px-5 text-[14px] text-white disabled:cursor-not-allowed disabled:opacity-40"
+              type="submit"
+              :disabled="listLoading"
+            >
+              搜索
+            </button>
+            <button
+              v-if="filterKeyword || keywordInput"
+              class="h-12 min-w-[88px] cursor-pointer rounded-full border-0 bg-[#e8e8ed] px-5 text-[14px] text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              type="button"
+              :disabled="listLoading"
+              @click="onClearSearch"
+            >
+              清空
+            </button>
+          </form>
+
           <div v-if="listLoading" class="rounded-[28px] bg-white px-8 py-20 text-center">
             <div class="mx-auto mb-4 h-8 w-8 animate-pulse rounded-full bg-[#e8e8ed]"></div>
             <p class="m-0 text-[17px] text-mute">正在载入商品…</p>
@@ -241,9 +321,9 @@ onMounted(async () => {
           </div>
 
           <div v-else-if="isEmpty" class="rounded-[28px] bg-white px-8 py-20 text-center">
-            <p class="m-0 text-[21px] font-semibold text-ink">还没有商品</p>
+            <p class="m-0 text-[21px] font-semibold text-ink">{{ filterKeyword ? '没有符合条件的商品' : '还没有商品' }}</p>
             <p class="mx-auto mt-2 mb-0 max-w-[24em] text-[15px] text-mute">
-              {{ canCreate ? '在右侧填写后提交，新增成功会出现在这里。' : '当前角色只能查看，不能新增商品。' }}
+              {{ filterKeyword ? '换一个关键字，或点清空后再看全部。' : (canCreate ? '在右侧填写后提交，新增成功会出现在这里。' : '当前角色只能查看，不能新增商品。') }}
             </p>
           </div>
 
@@ -258,7 +338,7 @@ onMounted(async () => {
                 <div class="min-w-0">
                   <div class="text-[22px] font-semibold tracking-tight text-ink">{{ item.name }}</div>
                   <div class="mt-2 text-[14px] text-mute">
-                    {{ store.categoryName(item.categoryId) }} · ¥ {{ item.price }} · 库存 {{ item.stock }} · {{ item.status === 1 ? '上架' : '下架' }}
+                    {{ store.displayCategoryName(item) }} · ¥ {{ item.price }} · 库存 {{ item.stock }} · {{ item.status === 1 ? '上架' : '下架' }}
                   </div>
                 </div>
                 <div class="flex shrink-0 gap-2 max-[760px]:w-full">
@@ -353,7 +433,7 @@ onMounted(async () => {
               <p class="mt-0 mb-5 text-[28px] leading-tight font-semibold tracking-tight">{{ selected.name }}</p>
               <dl class="grid grid-cols-[72px_1fr] gap-y-2 text-[14px]">
                 <dt class="text-mute">分类</dt>
-                <dd class="m-0">{{ store.categoryName(selected.categoryId) }}</dd>
+                <dd class="m-0">{{ store.displayCategoryName(selected) }}</dd>
                 <dt class="text-mute">价格</dt>
                 <dd class="m-0">¥ {{ selected.price }}</dd>
                 <dt class="text-mute">库存</dt>
@@ -467,6 +547,8 @@ onMounted(async () => {
               <dd class="m-0">{{ created.id }}</dd>
               <dt class="text-mute">名称</dt>
               <dd class="m-0">{{ created.name }}</dd>
+              <dt class="text-mute">分类</dt>
+              <dd class="m-0">{{ store.displayCategoryName(created) }}</dd>
             </dl>
           </section>
         </aside>

@@ -151,14 +151,17 @@ public class CategoryController {
     /**
      * 删除分类。
      * POST /api/categories/delete
+     * <p>
+     * 分类下还有未删除商品时不能删，返回 400，message 为「该分类下还有商品，不能删除」。
+     * 需要先把这些商品改到别的分类，或先删除商品，才能删这个分类。
      *
      * @param request 请求体，包含 id
      * @return 统一返回体，message 为「分类已删除」，data 里仍有 id 和 message
      */
-    @Operation(summary = "删除分类", description = "需要登录，且需要权限 category:delete。用 POST 提交，不用 DELETE 方法。请求体只需要 id。成功 code=200，message 为「分类已删除」，data 里有被删 id。未登录 401；没有权限 403；id 不存在或已经删除时返回 404。")
+    @Operation(summary = "删除分类", description = "需要登录，且需要权限 category:delete。用 POST 提交，不用 DELETE 方法。请求体只需要 id。分类下还有未删除商品时返回 400，message 为「该分类下还有商品，不能删除」。成功 code=200，message 为「分类已删除」，data 里有被删 id。未登录 401；没有权限 403；id 不存在或已经删除时返回 404。")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "统一成功返回体，data 为删除结果", content = @Content(schema = @Schema(implementation = ApiResult.class))),
-            @ApiResponse(responseCode = "400", description = "id 为空", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
+            @ApiResponse(responseCode = "400", description = "id 为空，或该分类下还有商品", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
             @ApiResponse(responseCode = "401", description = "请先登录", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
             @ApiResponse(responseCode = "403", description = "没有权限执行此操作", content = @Content(schema = @Schema(implementation = ApiErrorResult.class))),
             @ApiResponse(responseCode = "404", description = "分类不存在或已删除", content = @Content(schema = @Schema(implementation = ApiErrorResult.class)))

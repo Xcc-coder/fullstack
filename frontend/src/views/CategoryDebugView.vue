@@ -2,6 +2,7 @@
 // 分类调试首页。数据来自 Pinia，请求来自 axios 封装。
 // 按钮按登录后的权限显示：没有 category:delete 就看不到删除，避免只读账号误点。
 // 即使有人绕过页面直接调接口，后端仍会返回 403。
+// 分类下还有未删除商品时，删除接口返回 400，页面会显示「该分类下还有商品，不能删除」。
 import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useLocalStorage } from '@vueuse/core'
@@ -44,6 +45,7 @@ watch(selected, (value) => {
   }
 })
 
+/** 按输入框里的 id 查询分类详情。空值不发请求。 */
 async function loadDetailByInput() {
   const id = String(queryId.value).trim()
   if (!id) {
@@ -52,6 +54,7 @@ async function loadDetailByInput() {
   await store.loadDetail(id)
 }
 
+/** 提交新增分类。成功后清空输入框。 */
 async function onCreate() {
   try {
     await store.create(createName.value)
@@ -61,6 +64,7 @@ async function onCreate() {
   }
 }
 
+/** 保存当前选中分类的新名称。 */
 async function onUpdate() {
   try {
     await store.updateSelected(editName.value)
@@ -69,12 +73,17 @@ async function onUpdate() {
   }
 }
 
+/**
+ * 确认后删除分类。分类下还有商品时，后端会返回 400，页面显示失败原因。
+ *
+ * @param {number|null|undefined} id 列表按钮传入的分类 id；详情区删除时可以不传，改用当前选中项
+ */
 async function onDelete(id) {
   const targetId = id != null ? id : selected.value && selected.value.id
   if (targetId == null) {
     return
   }
-  const confirmed = window.confirm(`确定删除分类 ${targetId} 吗？删除后列表里不会再显示它。`)
+  const confirmed = window.confirm(`确定删除分类 ${targetId} 吗？如果这个分类下还有商品，后端会拒绝删除。`)
   if (!confirmed) {
     return
   }
@@ -100,7 +109,7 @@ onMounted(() => {
       <p class="mb-3 text-[19px] text-mute max-[760px]:text-[15px]">miniShop</p>
       <h1 class="m-0 text-[56px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink max-[760px]:text-[40px]">商品分类</h1>
       <p class="mx-auto mt-4 mb-0 max-w-[28em] text-[19px] leading-relaxed text-mute max-[760px]:text-[16px]">
-        浏览现有分类。有对应权限时，才显示新增、修改、删除。
+        浏览现有分类。有对应权限时，才显示新增、修改、删除。分类下还有商品时不能删除。
       </p>
     </section>
 

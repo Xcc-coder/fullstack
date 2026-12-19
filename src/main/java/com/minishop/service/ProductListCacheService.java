@@ -11,6 +11,8 @@ import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +24,7 @@ import java.util.List;
  * JWT 原文不放进这份缓存。退出后的作废名单由 JwtDenyRedisService 单独保存。
  * 读写流程：
  * <ol>
- *   <li>按 page、size、categoryId、status 拼出缓存 key。</li>
+ *   <li>按 page、size、categoryId、status、keyword 拼出缓存 key。</li>
  *   <li>命中：把 JSON 反序列化成 ProductPageResult，fromCache 设为 true，直接返回。</li>
  *   <li>未命中：调用方去查库，再把结果写入 Redis，TTL 5 分钟。</li>
  * </ol>
@@ -58,7 +60,7 @@ public class ProductListCacheService {
 
     /**
      * Spring Boot 自带的 Jackson。把 ProductPageResult 和 JSON 互转。
-     * Product 上的 LocalDateTime 也会按项目已有的日期序列化方式写出。
+     * ProductView 上的 LocalDateTime 也会按项目已有的日期序列化方式写出。
      */
     @Resource
     private ObjectMapper objectMapper;
@@ -66,29 +68,48 @@ public class ProductListCacheService {
     /**
      * 按本次查询条件拼缓存 key。
      * <p>
-     * 规则：{@code minishop:product:list:page:{page}:size:{size}:categoryId:{id或all}:status:{status或all}}
+     * 规则：{@code minishop:product:list:page:{page}:size:{size}:categoryId:{id或all}:status:{status或all}:keyword:{关键字或all}}
      * <ul>
      *   <li>没传 categoryId 写成 all，表示不按分类筛选。不要省略这一段，否则「全部」和某个分类会撞 key。</li>
      *   <li>没传 status 同样写成 all。</li>
+     *   <li>没传 keyword 或关键字是空白，也写成 all。不同关键字必须是不同 key，否则搜「鼠标」可能命中「键盘」的缓存。</li>
+     *   <li>关键字会做 URL 编码。中文、空格、冒号进 key 后仍能区分，redis-cli 里也能对上。</li>
      *   <li>page、size 用 Controller 已经补过默认值后的实际数字。</li>
      * </ul>
      * 例子：page=1、size=10、不筛选 →
-     * {@code minishop:product:list:page:1:size:10:categoryId:all:status:all}
+     * {@code minishop:product:list:page:1:size:10:categoryId:all:status:all:keyword:all}
      *
      * @param categoryId 可选分类筛选
      * @param status     可选上下架筛选
+     * @param keyword    可选商品名关键字
      * @param page       页码，从 1 开始
      * @param size       每页条数
      * @return 完整 Redis key
      */
-    public String buildKey(Long categoryId, Integer status, long page, long size) {
+    public String buildKey(Long categoryId, Integer status, String keyword, long page, long size) {
         String categoryPart = categoryId == null ? "all" : String.valueOf(categoryId);
         String statusPart = status == null ? "all" : String.valueOf(status);
+        String keywordPart = encodeKeyword(keyword);
         return KEY_PREFIX
                 + "page:" + page
                 + ":size:" + size
                 + ":categoryId:" + categoryPart
-                + ":status:" + statusPart;
+                + ":status:" + statusPart
+                + ":keyword:" + keywordPart;
+    }
+
+    /**
+     * 把搜索关键字变成可以放进 Redis key 的一段。
+     * 空白当成没搜索。非空时做 UTF-8 URL 编码，避免关键字里的冒号把 key 分段弄乱。
+     *
+     * @param keyword 原始关键字，允许为 null
+     * @return all，或编码后的关键字
+     */
+    private String encodeKeyword(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return "all";
+        }
+        return URLEncoder.encode(keyword.trim(), StandardCharsets.UTF_8);
     }
 
     /**

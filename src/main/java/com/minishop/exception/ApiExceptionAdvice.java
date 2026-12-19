@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
  * <p>
  * 现在失败响应也走 { code, message, data }：
  * HTTP 状态仍是 400 / 401 / 403 / 404 / 500，JSON 里的 code 和 HTTP 状态对应，data 为 null。
- * 购物车和下单的业务拒绝（空车、下架、库存不足）走 400。购物车里没有这件商品、订单找不到走 404。Redis 不可用走 500。
+ * 购物车和下单的业务拒绝（空车、下架、库存不足）走 400。删除分类时如果下面还有未删除商品，也走 400。购物车里没有这件商品、订单找不到走 404。Redis 不可用走 500。
  * 这样前端拦截器只要看 code，不必再解析 Spring 默认的 error、path、timestamp。
  * <p>
  * 按 id 查询、修改、删除分类时找不到分类，都会抛 CategoryNotFoundException，这里统一转成 404。

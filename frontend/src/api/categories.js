@@ -35,7 +35,10 @@ export function updateCategory(id, name) {
   return http.post('/categories/update', { id, name })
 }
 
-/** 删除分类。HTTP 方法是 POST，不是 DELETE。成功时后端返回 { id, message }。 */
+/**
+ * 删除分类。HTTP 方法是 POST，不是 DELETE。成功时后端返回 { id, message }。
+ * 分类下还有未删除商品时，后端返回 400，message 为「该分类下还有商品，不能删除」。
+ */
 export function deleteCategory(id) {
   return http.post('/categories/delete', { id })
 }

@@ -30,10 +30,13 @@ server:
   #   POST http://localhost:8080/api/categories/create  JSON：{"name":"家居日用"}
   #   POST http://localhost:8080/api/categories/update  JSON：{"id":3,"name":"家居生活"}
   #   POST http://localhost:8080/api/categories/delete  JSON：{"id":3}
+  #        分类下还有未删除商品时返回 400，message 为「该分类下还有商品，不能删除」。
   #   GET  http://localhost:8080/api/products/list
   #   GET  http://localhost:8080/api/products/list?page=1&size=10
   #        同一组参数第一次 fromCache=false（数据库），第二次在 5 分钟内 fromCache=true（Redis）。
   #        商品新增 / 修改 / 删除成功后会清列表缓存，再查应回到 fromCache=false。
+  #        列表和详情的每条商品都带 categoryName。
+  #   GET  http://localhost:8080/api/products/list?keyword=鼠标&page=1&size=10
   #   GET  http://localhost:8080/api/products/get?id=1
   #   GET  http://localhost:8080/api/products/list?categoryId=3&status=1&page=1&size=10
   #   POST http://localhost:8080/api/products/create

@@ -3,6 +3,7 @@
  * 分类下拉、商品列表、筛选、提交状态和错误信息放这里。
  * axios 拦截器已经按统一返回体取出 data。
  * 商品列表的 data 是 { records, total, page, size, fromCache }，这里把 records 放进 products。
+ * 每条商品都带 categoryName。搜索关键字和分类筛选一起交给列表接口。
  * fromCache 记下来给页面显示「缓存」或「数据库」。
  * 失败时拦截器会抛出带 message 的错误，页面直接显示这句说明。
  */
@@ -23,6 +24,8 @@ export const useProductStore = defineStore('product', () => {
   const listError = ref('')
   // 空字符串表示不按分类筛选。
   const filterCategoryId = ref('')
+  // 已经提交给列表接口的搜索关键字。空字符串表示没搜索。
+  const filterKeyword = ref('')
   // 页码从 1 开始。每页默认 10 条，和后端默认值一致。
   const page = ref(1)
   const size = ref(10)
@@ -71,10 +74,26 @@ export const useProductStore = defineStore('product', () => {
     lastErrorBody.value = error && error.body != null ? JSON.stringify(error.body, null, 2) : ''
   }
 
-  /** 用分类 id 换分类名。列表接口只返回 categoryId，页面要显示名称。 */
+  /** 用分类 id 换分类名。新增表单下拉仍用分类列表；商品展示优先用接口返回的 categoryName。 */
   function categoryName(categoryId) {
     const found = categories.value.find((item) => item.id === categoryId)
     return found ? found.name : `分类 ${categoryId}`
+  }
+
+  /**
+   * 页面上显示的分类名。
+   * 新接口会直接返回 categoryName。旧缓存里可能还没有这个字段，这时再按 categoryId 去分类列表里对照。
+   *
+   * @param {{categoryId?: number, categoryName?: string}|null|undefined} product 商品对象
+   */
+  function displayCategoryName(product) {
+    if (product && product.categoryName) {
+      return product.categoryName
+    }
+    if (!product) {
+      return '—'
+    }
+    return categoryName(product.categoryId)
   }
 
   /** 拉取分类列表，供下拉和筛选使用。 */
@@ -125,7 +144,7 @@ export const useProductStore = defineStore('product', () => {
     listError.value = ''
     try {
       while (true) {
-        const data = await listProducts(filterCategoryId.value, page.value, size.value)
+        const data = await listProducts(filterCategoryId.value, filterKeyword.value, page.value, size.value)
         const records = data && Array.isArray(data.records) ? data.records : []
         total.value = data && data.total != null ? Number(data.total) : 0
         if (data && data.page != null) {
@@ -177,6 +196,17 @@ export const useProductStore = defineStore('product', () => {
   async function reloadFromFirstPage() {
     page.value = 1
     await loadList()
+  }
+
+  /**
+   * 提交搜索。先把关键字记下来，再从第 1 页查。
+   * 页面点「搜索」或按回车时调用。空关键字等于取消搜索。
+   *
+   * @param {string} keyword 搜索框里的原文
+   */
+  async function searchByKeyword(keyword) {
+    filterKeyword.value = keyword == null ? '' : String(keyword).trim()
+    await reloadFromFirstPage()
   }
 
   /**
@@ -279,6 +309,7 @@ export const useProductStore = defineStore('product', () => {
     listLoading,
     listError,
     filterCategoryId,
+    filterKeyword,
     page,
     size,
     total,
@@ -298,11 +329,13 @@ export const useProductStore = defineStore('product', () => {
     lastSuccess,
     isEmpty,
     categoryName,
+    displayCategoryName,
     loadCategories,
     loadList,
     prevPage,
     nextPage,
     reloadFromFirstPage,
+    searchByKeyword,
     loadDetail,
     create,
     startEdit,

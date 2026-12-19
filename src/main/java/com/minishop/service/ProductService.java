@@ -4,9 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.minishop.dto.request.ProductCreateRequest;
 import com.minishop.dto.response.ProductPageResult;
+import com.minishop.dto.response.ProductView;
 import com.minishop.dto.request.ProductUpdateRequest;
 import com.minishop.entity.Category;
 import com.minishop.entity.Product;
+import com.minishop.exception.BadRequestException;
 import com.minishop.exception.CategoryNotFoundException;
 import com.minishop.exception.ProductNotFoundException;
 import com.minishop.mapper.CategoryMapper;
@@ -14,7 +16,12 @@ import com.minishop.mapper.ProductMapper;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 商品业务层。
@@ -24,10 +31,16 @@ import java.util.List;
  * 分类列表仍是全量；只有商品列表分页。
  * 商品列表先查 Redis，未命中再查库并写入 5 分钟缓存。
  * 新增、修改、删除成功后清掉全部商品列表缓存 key。
+ * 列表支持按商品名关键字模糊搜索。返回给前端的是 ProductView，里面带 categoryName。
  * Controller 不直接操作 Mapper，分类是否可用也在这里判断。
  */
 @Service
 public class ProductService {
+
+    /**
+     * 搜索关键字最长长度。商品名表字段最长 100，搜索框按 50 限制，避免无意义的超长 LIKE。
+     */
+    private static final int KEYWORD_MAX_LENGTH = 50;
 
     /**
      * 商品 Mapper，负责往 product 表插入和回查。
@@ -37,7 +50,7 @@ public class ProductService {
 
     /**
      * 分类 Mapper。新增商品前要确认 categoryId 对应未删除分类。
-     * 复用已有 CategoryMapper，不必为了商品再写一套分类查询。
+     * 组装 ProductView 时，也用它把 categoryId 换成分类名。
      */
     @Resource
     private CategoryMapper categoryMapper;
@@ -54,30 +67,35 @@ public class ProductService {
      * 只返回 deleted = 0 的行。
      * categoryId 有值时，只返回该分类下的商品。
      * status 有值时，只返回该上架状态的商品：1 上架，0 下架。
-     * 两个筛选都传时，条件同时生效。
+     * keyword 有值时，按商品名模糊匹配，例如搜「鼠标」能命中「无线鼠标」。
+     * 这些筛选都传时，条件同时生效。
      * <p>
      * 分页约定：
      * <ul>
      *   <li>page：页码，从 1 开始。Controller 默认 1。</li>
      *   <li>size：每页条数。Controller 默认 10，最大 50。</li>
      *   <li>total：符合筛选条件的总条数，由分页插件另查一次 COUNT。</li>
-     *   <li>records：当前页商品。没有数据时是空列表。</li>
+     *   <li>records：当前页商品，每一项都带 categoryName。没有数据时是空列表。</li>
      *   <li>fromCache：true 来自 Redis，false 来自本次数据库查询。</li>
      * </ul>
      * MyBatis Plus 的 Page 页码也是从 1 开始，和接口约定一致。
      * <p>
-     * 缓存：先按四个查询参数拼 key。命中直接返回。未命中查库，再写入 Redis，TTL 5 分钟。
+     * 缓存：先按 page、size、categoryId、status、keyword 拼 key。命中直接返回。未命中查库，再写入 Redis，TTL 5 分钟。
      * Redis 不可用时 get 返回 null，这里照常查库，fromCache 为 false。
      *
      * @param categoryId 可选。按分类筛选；不传则不按分类过滤
      * @param status     可选。按上下架筛选；不传则不按状态过滤
+     * @param keyword    可选。按商品名搜索；空白等于没搜索
      * @param page       页码，从 1 开始
      * @param size       每页条数
      * @return 分页结果，含 records / total / page / size / fromCache
      */
-    public ProductPageResult listActive(Long categoryId, Integer status, long page, long size) {
-        // 同一组 page / size / categoryId / status 共用一把 key。
-        String cacheKey = productListCacheService.buildKey(categoryId, status, page, size);
+    public ProductPageResult listActive(Long categoryId, Integer status, String keyword, long page, long size) {
+        // 先把关键字整理成「空白=没搜索」。缓存 key 和 SQL 条件必须用同一份整理结果。
+        String normalizedKeyword = normalizeKeyword(keyword);
+
+        // 同一组 page / size / categoryId / status / keyword 共用一把 key。
+        String cacheKey = productListCacheService.buildKey(categoryId, status, normalizedKeyword, page, size);
         ProductPageResult cached = productListCacheService.get(cacheKey);
         if (cached != null) {
             // 命中：不再访问 MySQL。页面会看到 fromCache=true。
@@ -91,6 +109,11 @@ public class ProductService {
         wrapper.eq(categoryId != null, Product::getCategoryId, categoryId);
         // status 没传就不加这个条件。传了才区分上架 / 下架。
         wrapper.eq(status != null, Product::getStatus, status);
+        if (normalizedKeyword != null) {
+            // like 会生成 name LIKE '%关键字%'。
+            // 先把用户输入里的 %、_、\ 转义掉，否则搜「100%」会把 % 当成通配符，结果比预期多。
+            wrapper.like(Product::getName, escapeLike(normalizedKeyword));
+        }
         wrapper.orderByAsc(Product::getId);
 
         // Page 的第一个参数是页码，第二个参数是每页条数。
@@ -100,7 +123,8 @@ public class ProductService {
 
         ProductPageResult result = new ProductPageResult();
         // records：当前页数据。插件查不到时给空列表，避免前端读到 null。
-        result.setRecords(mpPage.getRecords() == null ? List.of() : mpPage.getRecords());
+        // 这里立刻转成 ProductView，页面不用再拿 categoryId 去对分类表。
+        result.setRecords(toViews(mpPage.getRecords()));
         // total：符合条件的总条数，不是当前页条数。
         result.setTotal(mpPage.getTotal());
         // page / size 把本次实际使用的页码和每页条数回给前端。
@@ -113,40 +137,30 @@ public class ProductService {
     }
 
     /**
-     * 按 id 查询一条未删除商品。
+     * 按 id 查询一条未删除商品，并带上分类名。
      * <p>
      * 只返回 deleted = 0 的行。id 不存在，或已经删除时，抛出 ProductNotFoundException，
      * 由 ApiExceptionAdvice 转成 HTTP 404。不要返回 null，否则调用方会以为查成功了。
      * 404 文案用「商品不存在或已删除」，给用户看时不写实现细节。
      *
      * @param id 查询参数里的商品 id
-     * @return 完整商品，含 name、价格、库存、状态、时间
+     * @return 商品展示对象，含 categoryName、价格、库存、状态、时间
      */
-    public Product getActiveById(Long id) {
-        // selectById 会生成 SELECT ... WHERE id = ? AND deleted = 0
-        // 因为实体上有 @TableLogic，已删除的行查出来是 null，和「id 不存在」走同一条失败路径。
-        Product product = productMapper.selectById(id);
-        if (product == null) {
-            throw new ProductNotFoundException(id);
-        }
-        // 再写一次 deleted 判断，是为了读代码时明确：这个接口绝不返回已删商品。
-        if (product.getDeleted() != null && product.getDeleted() != 0) {
-            throw new ProductNotFoundException(id);
-        }
-        return product;
+    public ProductView getActiveById(Long id) {
+        return toView(requireActiveProduct(id));
     }
 
     /**
-     * 新增一条商品，并返回写入后的完整记录。
+     * 新增一条商品，并返回写入后的展示对象。
      * <p>
      * 分类校验失败时抛 CategoryNotFoundException，由现有 ApiExceptionAdvice 转成 HTTP 404。
      * 为什么用 404 而不是 400：请求体字段本身合法，但指向的分类不存在或已软删，语义是「找不到可用分类」，
      * 和分类详情、修改、删除找不到时保持一致，调用方可以用同一套 404 处理。
      *
      * @param request 已经通过字段校验的请求体
-     * @return 新建后的商品，包含数据库生成的 id 和时间
+     * @return 新建后的商品，包含数据库生成的 id、时间和分类名
      */
-    public Product create(ProductCreateRequest request) {
+    public ProductView create(ProductCreateRequest request) {
         // 分类校验抽到 requireActiveCategory，修改时走同一套规则。
         requireActiveCategory(request.getCategoryId());
 
@@ -170,29 +184,23 @@ public class ProductService {
         // 列表内容已经变了。清掉全部商品列表缓存，下次 GET list 会重新查库。
         productListCacheService.evictAll();
 
-        // 再查一次，把数据库生成的 createdAt / updatedAt 读回来。
-        return productMapper.selectById(product.getId());
+        // 再查一次，把数据库生成的 createdAt / updatedAt 读回来，并补上分类名。
+        return toView(productMapper.selectById(product.getId()));
     }
 
     /**
-     * 修改一条未删除商品，并返回更新后的完整记录。
+     * 修改一条未删除商品，并返回更新后的展示对象。
      * <p>
      * 商品 id 不存在或已软删：抛 ProductNotFoundException，HTTP 404。
      * 分类不存在或已软删：抛 CategoryNotFoundException，HTTP 404。
      * 不能在更新 0 行之后还返回成功。
      *
      * @param request 已经通过字段校验的请求体
-     * @return 更新后的商品
+     * @return 更新后的商品，含最新分类名
      */
-    public Product update(ProductUpdateRequest request) {
+    public ProductView update(ProductUpdateRequest request) {
         // Product 实体有 @TableLogic，selectById 只会查到 deleted = 0 的行。
-        Product existing = productMapper.selectById(request.getId());
-        if (existing == null) {
-            throw new ProductNotFoundException(request.getId());
-        }
-        if (existing.getDeleted() != null && existing.getDeleted() != 0) {
-            throw new ProductNotFoundException(request.getId());
-        }
+        requireActiveProduct(request.getId());
 
         // 分类校验和新增相同：必须是未删除分类。
         requireActiveCategory(request.getCategoryId());
@@ -217,8 +225,8 @@ public class ProductService {
         // 名称、价格、库存、分类、上下架都可能变。整组列表缓存都要清。
         productListCacheService.evictAll();
 
-        // 再查一次，把 ON UPDATE 刷新后的 updatedAt 读回来。
-        return productMapper.selectById(request.getId());
+        // 再查一次，把 ON UPDATE 刷新后的 updatedAt 读回来，并补上分类名。
+        return toView(productMapper.selectById(request.getId()));
     }
 
     /**
@@ -233,15 +241,7 @@ public class ProductService {
      * @return 被删除的商品 id
      */
     public Long delete(Long id) {
-        // @TableLogic 会让 selectById 自动加上 deleted = 0。
-        // id 不存在，或已经删过，这里都是 null。
-        Product existing = productMapper.selectById(id);
-        if (existing == null) {
-            throw new ProductNotFoundException(id);
-        }
-        if (existing.getDeleted() != null && existing.getDeleted() != 0) {
-            throw new ProductNotFoundException(id);
-        }
+        requireActiveProduct(id);
 
         // deleteById 在有 @TableLogic 时，会改写成 UPDATE product SET deleted = 1 WHERE id = ? AND deleted = 0。
         int rows = productMapper.deleteById(id);
@@ -257,6 +257,26 @@ public class ProductService {
     }
 
     /**
+     * 确认商品存在且未删除。查询、修改、删除共用，避免三处写出不一样的 404 规则。
+     *
+     * @param id 商品 id
+     * @return 未删除商品实体
+     */
+    private Product requireActiveProduct(Long id) {
+        // selectById 会生成 SELECT ... WHERE id = ? AND deleted = 0
+        // 因为实体上有 @TableLogic，已删除的行查出来是 null，和「id 不存在」走同一条失败路径。
+        Product product = productMapper.selectById(id);
+        if (product == null) {
+            throw new ProductNotFoundException(id);
+        }
+        // 再写一次 deleted 判断，是为了读代码时明确：这个接口绝不返回已删商品。
+        if (product.getDeleted() != null && product.getDeleted() != 0) {
+            throw new ProductNotFoundException(id);
+        }
+        return product;
+    }
+
+    /**
      * 确认分类存在且未删除。新增和修改共用这一段，避免两处写出不一样的规则。
      *
      * @param categoryId 请求里的分类 id
@@ -269,5 +289,134 @@ public class ProductService {
         if (category.getDeleted() != null && category.getDeleted() != 0) {
             throw new CategoryNotFoundException(categoryId);
         }
+    }
+
+    /**
+     * 把搜索关键字整理成查询条件。
+     * null、空串、只有空格都当成没搜索。
+     * 去掉首尾空格后如果超过 50 个字符，按业务拒绝，最终 HTTP 400。
+     *
+     * @param keyword 请求里的原始关键字
+     * @return 可用于 SQL 和缓存 key 的关键字；没搜索时返回 null
+     */
+    private String normalizeKeyword(String keyword) {
+        if (keyword == null) {
+            return null;
+        }
+        String trimmed = keyword.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        if (trimmed.length() > KEYWORD_MAX_LENGTH) {
+            throw new BadRequestException("搜索关键字最多 50 个字符");
+        }
+        return trimmed;
+    }
+
+    /**
+     * 转义 LIKE 通配符。
+     * MySQL 默认把 % 当成任意多个字符，把 _ 当成任意一个字符。
+     * 用户搜的是商品名里的字面字符，不是通配符，所以先把 \、%、_ 前面加上反斜杠。
+     *
+     * @param keyword 已经 trim 过的关键字
+     * @return 可以安全放进 LIKE 的字符串
+     */
+    private String escapeLike(String keyword) {
+        return keyword
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+    }
+
+    /**
+     * 把当前页商品实体转成带分类名的展示对象。
+     * 先收集本页用到的分类 id，再一次性查出分类名，避免每一条商品都查一次分类表。
+     *
+     * @param products 当前页商品。允许为 null 或空
+     * @return 展示对象列表；没有数据时返回空列表，不是 null
+     */
+    private List<ProductView> toViews(List<Product> products) {
+        if (products == null || products.isEmpty()) {
+            return List.of();
+        }
+
+        // 本页可能有多条商品属于同一个分类。用 Set 去重后再查，减少重复 id。
+        Set<Long> categoryIds = new HashSet<>();
+        for (Product product : products) {
+            if (product.getCategoryId() != null) {
+                categoryIds.add(product.getCategoryId());
+            }
+        }
+
+        Map<Long, String> categoryNames = loadCategoryNames(categoryIds);
+        List<ProductView> views = new ArrayList<>();
+        for (Product product : products) {
+            views.add(toView(product, categoryNames));
+        }
+        return views;
+    }
+
+    /**
+     * 把单条商品实体转成展示对象，并现查分类名。
+     * 详情、新增、修改返回单条时走这里。
+     *
+     * @param product 未删除商品。插入后立刻回查失败时可能为 null，这里按空对象处理
+     * @return 带分类名的展示对象
+     */
+    private ProductView toView(Product product) {
+        if (product == null) {
+            return null;
+        }
+        Set<Long> categoryIds = new HashSet<>();
+        if (product.getCategoryId() != null) {
+            categoryIds.add(product.getCategoryId());
+        }
+        return toView(product, loadCategoryNames(categoryIds));
+    }
+
+    /**
+     * 按已经查好的分类名映射组装 ProductView。
+     * 商品表没有分类名这一列，所以只能在这里补上。
+     *
+     * @param product        商品实体
+     * @param categoryNames  分类 id 到分类名。找不到时用说明文字，避免页面空白
+     * @return 展示对象
+     */
+    private ProductView toView(Product product, Map<Long, String> categoryNames) {
+        ProductView view = new ProductView();
+        view.setId(product.getId());
+        view.setCategoryId(product.getCategoryId());
+        view.setName(product.getName());
+        view.setPrice(product.getPrice());
+        view.setStock(product.getStock());
+        view.setStatus(product.getStatus());
+        view.setCreatedAt(product.getCreatedAt());
+        view.setUpdatedAt(product.getUpdatedAt());
+        // 这一步开始禁止删除仍有商品的分类。历史数据里如果分类已经删掉，仍然给一句说明，页面不会空白。
+        String categoryName = categoryNames.get(product.getCategoryId());
+        view.setCategoryName(categoryName == null ? "分类已删除或不存在" : categoryName);
+        return view;
+    }
+
+    /**
+     * 按分类 id 批量查出未删除分类名。
+     * selectByIds 会走 @TableLogic，已删除分类查不出来，map 里就没有这个 id。
+     *
+     * @param categoryIds 本页或当前商品用到的分类 id
+     * @return 分类 id 到分类名。没有可查 id 时返回空 map
+     */
+    private Map<Long, String> loadCategoryNames(Set<Long> categoryIds) {
+        Map<Long, String> names = new HashMap<>();
+        if (categoryIds == null || categoryIds.isEmpty()) {
+            return names;
+        }
+        List<Category> categories = categoryMapper.selectByIds(categoryIds);
+        if (categories == null) {
+            return names;
+        }
+        for (Category category : categories) {
+            names.put(category.getId(), category.getName());
+        }
+        return names;
     }
 }

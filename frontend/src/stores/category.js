@@ -122,7 +122,10 @@ export const useCategoryStore = defineStore('category', () => {
     }
   }
 
-  /** 删除分类。成功后如果删的是当前详情，就清空选中项。 */
+  /**
+   * 删除分类。成功后如果删的是当前详情，就清空选中项。
+   * 分类下还有未删除商品时，后端返回 400，message 为「该分类下还有商品，不能删除」。
+   */
   async function remove(id) {
     clearFeedback()
     saving.value = true

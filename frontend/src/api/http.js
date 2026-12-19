@@ -109,7 +109,7 @@ http.interceptors.response.use(
     if (isApiResult(body)) {
       if (Number(body.code) === SUCCESS_CODE) {
         // 页面继续使用 data。
-        // 分类列表仍是数组；商品列表是 { records, total, page, size, fromCache }；详情和新增结果是对象。
+        // 分类列表仍是数组；商品列表是 { records, total, page, size, fromCache }；详情和新增结果是对象，并带 categoryName。
         return body.data
       }
       // HTTP 是 200，但业务码不是 200 时，仍按失败处理。

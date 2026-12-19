@@ -1,6 +1,5 @@
 package com.minishop.dto.response;
 
-import com.minishop.entity.Product;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -25,10 +24,10 @@ import java.util.List;
 public class ProductPageResult {
 
     /**
-     * 当前页商品。
+     * 当前页商品。每一项都带 categoryName，页面可以直接显示分类名。
      */
-    @Schema(description = "当前页商品列表")
-    private List<Product> records;
+    @Schema(description = "当前页商品列表，含分类名")
+    private List<ProductView> records;
 
     /**
      * 符合条件的总条数。

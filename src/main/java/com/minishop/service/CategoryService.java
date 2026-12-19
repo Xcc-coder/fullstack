@@ -4,8 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.minishop.dto.request.CategoryCreateRequest;
 import com.minishop.dto.request.CategoryUpdateRequest;
 import com.minishop.entity.Category;
+import com.minishop.entity.Product;
+import com.minishop.exception.BadRequestException;
 import com.minishop.exception.CategoryNotFoundException;
 import com.minishop.mapper.CategoryMapper;
+import com.minishop.mapper.ProductMapper;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
@@ -16,9 +19,9 @@ import java.util.List;
  * <p>
  * Controller 不直接操作 Mapper，而是先调用 Service。
  * 当前有五件事：查出未删除分类列表、按 id 查一条、新增、按 id 修改名称、按 id 软删除。
- * 商品相关规则这一步都不写。
+ * 删除前会检查这个分类下还有没有未删除商品。还有商品时拒绝删除，避免商品挂在已经消失的分类上。
  * <p>
- * @Service 表示这是业务组件，Spring 启动时会创建它，并注入里面的 CategoryMapper。
+ * @Service 表示这是业务组件，Spring 启动时会创建它，并注入里面的 CategoryMapper 和 ProductMapper。
  */
 @Service
 public class CategoryService {
@@ -30,6 +33,12 @@ public class CategoryService {
      */
     @Resource
     private CategoryMapper categoryMapper;
+
+    /**
+     * 商品 Mapper。删除分类前要数一下这个分类下还有多少未删除商品。
+     */
+    @Resource
+    private ProductMapper productMapper;
 
     /**
      * 查询未删除的分类列表。
@@ -154,6 +163,7 @@ public class CategoryService {
      * <p>
      * 找不到、或已经是 deleted = 1 时，抛出 CategoryNotFoundException，最终 HTTP 404。
      * 再删同一个 id 也会 404，因为第二次已经找不到未删除行。
+     * 分类下还有未删除商品时，抛出 BadRequestException，最终 HTTP 400。
      *
      * @param id 要删除的分类 id
      * @return 被软删除的分类 id，方便调用方确认删的是哪一条
@@ -165,6 +175,15 @@ public class CategoryService {
         Category existing = categoryMapper.selectById(id);
         if (existing == null) {
             throw new CategoryNotFoundException(id);
+        }
+
+        // 只统计未删除商品。实体上有 @TableLogic，selectCount 会自动加上 deleted = 0。
+        // 如果这里放行，商品的 category_id 还指向这条分类，列表上分类名会对不上，以后按分类筛选也会漏数据。
+        LambdaQueryWrapper<Product> productWrapper = new LambdaQueryWrapper<>();
+        productWrapper.eq(Product::getCategoryId, id);
+        Long productCount = productMapper.selectCount(productWrapper);
+        if (productCount != null && productCount > 0) {
+            throw new BadRequestException("该分类下还有商品，不能删除");
         }
 
         // deleteById 在有 @TableLogic 时，不会生成 DELETE FROM category WHERE id = ?。
